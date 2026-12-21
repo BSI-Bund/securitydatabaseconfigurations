@@ -11,3 +11,7 @@ users.acl
 /tests/
 __pycache__/
 *.py[cod]
+
+# Local TLS material, including combined MongoDB key/certificate files
+/configs/**/ssl/*.pem
+/configs/**/certs/*.pem

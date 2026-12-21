@@ -4,6 +4,7 @@
 
 Diese Anleitung beschreibt ein lokales Beispiel mit OpenSSL für CA-, Server- und Client-Zertifikate. Die Einbindung in das jeweilige DBMS erfolgt anschließend nach dessen Anleitung. Für andere Umgebungen können vorhandene Zertifikate der eigenen PKI verwendet werden.
 
+- [Lokale Zertifikate erzeugen](#lokale-zertifikate-erzeugen)
 - [Voraussetzungen und Arbeitsverzeichnis](#voraussetzungen-und-arbeitsverzeichnis)
 - [1. CA erstellen](#1-ca-erstellen)
 - [2. Serverzertifikat erstellen](#2-serverzertifikat-erstellen)
@@ -11,6 +12,37 @@ Diese Anleitung beschreibt ein lokales Beispiel mit OpenSSL für CA-, Server- un
 - [4. Zertifikate prüfen](#4-zertifikate-prüfen)
 - [5. Dateien für das jeweilige DBMS bereitstellen](#5-dateien-für-das-jeweilige-dbms-bereitstellen)
 - [Referenzen](#referenzen)
+
+## Lokale Zertifikate erzeugen
+
+Für Entwicklung und Tests den [gemeinsamen Generator](../scripts/generate-local-tls.py) mit Python 3.8 oder neuer und OpenSSL 3 verwenden. Er benötigt keine Python-Zusatzpakete. Bei einem separaten Download den Generator neben das jeweilige Startskript in dessen `scripts/`-Ordner kopieren. Für den vollständigen Checkout entfällt dieser Schritt. `OPENSSL` kann auf eine andere OpenSSL-3-Programmdatei zeigen.
+
+Im angegebenen Verzeichnis nach Einrichtung der Zugangsdaten und vor dem ersten Start ausführen. Für Redis den tatsächlichen DNS-Namen des Datenbank-Endpunkts einsetzen.
+
+| Vorlage | Arbeitsverzeichnis | Befehl | Ausgabe |
+|---|---|---|---|
+| MariaDB | `Linux/mariadb-compose/` | `./scripts/generate-local-tls.sh` | `ssl/ca-cert.pem`, `server-cert.pem`, `server-key.pem` |
+| MySQL | `Linux/mysql-compose/` | `./scripts/generate-local-tls.sh` | `ssl/ca-cert.pem`, `server-cert.pem`, `server-key.pem` |
+| MongoDB | `Linux/mongodb-compose/` | `./scripts/generate-local-tls.sh` | `ssl/test-ca.pem`, `test-server1.pem`, `client.pem` |
+| PostgreSQL | `Linux/postgres-compose/` | `./scripts/generate-local-tls.sh` | `ssl/ca.crt`, `server.crt`, `server.key` |
+| Redis Enterprise | `Linux/` | `./scripts/generate-local-tls.sh --host cache.example.test` | `ssl/ca.crt`, `server.crt`, `server.key` |
+| Weaviate | `reverse-proxy-traefik/` | `./scripts/generate-local-tls.sh` | `certs/ca.crt`, `local.crt`, `local.key` |
+
+**Windows.** In den vier nativen Windows-Vorlagen im jeweiligen Ordner `Windows\` mit dem Python-Launcher `py -3` und OpenSSL 3 im Suchpfad arbeiten. Vor der Erzeugung den Zugriff auf `ssl\` und das CA-Verzeichnis per ACL auf das eigene Konto beschränken. Die Ausgabe unter `ssl\` folgt den Linux-Dateinamen, für MongoDB gelten `test-ca.pem`, `mongo-server1.pem` und `mongo-client.pem`. Nur benötigte Dateien an die konfigurierten Dienst- und Clientpfade kopieren.
+
+```powershell
+.\scripts\generate-local-tls.ps1
+```
+
+**Vertrauen und Laufzeit.** Jedes DBMS nutzt standardmäßig eine eigene Entwicklungs-CA unter `${XDG_DATA_HOME:-$HOME/.local/share}/db-sec-conf/<profil>-dev-ca`, unter Windows standardmäßig unter `%LOCALAPPDATA%\db-sec-conf\`. Der Profilname ist der kleingeschriebene DBMS-Name, für Redis Enterprise `redis`. Der Generator legt die CA einmalig für fünf Jahre an und verwendet sie erneut. Der lokale CA-Schlüssel ist für den automatischen Aufruf unverschlüsselt. Ihn ausschließlich im geschützten CA-Verzeichnis belassen. Nur das öffentliche CA-Zertifikat an Clients verteilen. Für den Produktivbetrieb die eigene PKI einsetzen.
+
+- `CA_DIR` wählt ein eigenes privates CA-Verzeichnis außerhalb des Git-Checkouts. `SSL_DIR` ändert den Ausgabeordner, nicht die Compose-Mounts. Relative Pfade beziehen sich auf das Arbeitsverzeichnis der Tabelle. Unter Unix benötigt das CA-Verzeichnis Modus `0700`, private Dateien erhalten `0600`. MongoDB kombiniert Zertifikat und Schlüssel. `client.pem` bleibt beim Client.
+- `--host name` lässt sich für weitere DNS-Namen oder IP-Adressen wiederholen. Die vier klassischen Datenbankvorlagen enthalten Dienstname, `localhost` und `127.0.0.1`. Für Redis und Traefik bilden die angegebenen Namen die vollständige SAN-Liste. Bei Traefik ist die Vorgabe `weaviate.docker.localhost`. Bei Änderung in `.env` den neuen Namen ausdrücklich mit `--host` angeben.
+- Standardmäßig gelten die ausgestellten Zertifikate 365 Tage. `--days 30` oder `DAYS=30` verkürzt die Laufzeit. Die CA muss länger gültig sein. Der Generator prüft die Kette, alle Servernamen und die Verwendungszwecke vor der Ausgabe.
+- Vorhandene Dateien stoppen die Erzeugung. Für einen Austausch die bisherigen Dateien geschützt sichern und denselben Aufruf mit `--renew` sowie allen eigenen Hostnamen wiederholen. Die bereitgestellte CA muss zur ursprünglichen CA passen. Bei abgelaufener CA oder früheren selbstsignierten Zertifikaten einen neuen Satz in getrennten Verzeichnissen erzeugen und das Vertrauen der Clients aktualisieren.
+- Nach dem Austausch betroffene Container mit derselben Compose-Variante neu erstellen (`up -d --force-recreate`), bei PostgreSQL beide Compose-Dateien angeben. Native Dienste entsprechend ihrer Anleitung neu laden. Die Verbindung mit CA- und Namensprüfung erneut testen. Die Erzeugung allein aktiviert TLS nicht.
+
+Die folgenden Abschnitte beschreiben den alternativen manuellen Ablauf mit passwortgeschütztem CA-Schlüssel.
 
 ## Voraussetzungen und Arbeitsverzeichnis
 
@@ -82,7 +114,7 @@ Bei Verbindungen über einen anderen DNS-Namen `localhost` im Prüfbefehl durch 
 | DBMS | Benötigtes Format | Einbindung |
 |------|-------------------|------------|
 | MariaDB und MySQL | CA, Serverzertifikat und Serverschlüssel als getrennte PEM-Dateien | Unter den in `ssl-ca`, `ssl-cert` und `ssl-key` genannten Namen bereitstellen; Container-Mount und Leserechte prüfen |
-| PostgreSQL | `ca.crt`, `server.crt`, `server.key` | Nach der jeweiligen TLS-Anleitung einbinden; die Linux-Vorlage enthält auch einen eigenen lokalen Zertifikatsgenerator |
+| PostgreSQL | `ca.crt`, `server.crt`, `server.key` | Nach der jeweiligen TLS-Anleitung einbinden |
 | MongoDB | CA separat; Serverschlüssel und Serverzertifikat gemeinsam in einer PEM-Datei; ebenso Client-PEM | Dateinamen und Zielpfade stehen in den Linux-/Windows-Anleitungen |
 | Redis Enterprise | Zertifikate nach dem Verwaltungsmodell von Redis Enterprise | Über die dokumentierten Verwaltungswerkzeuge einbinden |
 | Weaviate mit Traefik | Zertifikat und Schlüssel für die Proxy-Domainnamen | Nach der [Traefik-Anleitung](../configs/Weaviate/Version_1.34/reverse-proxy-traefik/README-de.md) bereitstellen |

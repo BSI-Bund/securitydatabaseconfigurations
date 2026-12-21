@@ -84,7 +84,7 @@ Die Init-Skripte laufen nur bei einem leeren Daten-Volume. Änderungen an `.env`
 
 PostgreSQL kann TLS- und Nicht-TLS-Verbindungen auf demselben Port annehmen. Um TLS für TCP-Clients zu erzwingen, muss TLS in `postgresql.conf` aktiviert und in `pg_hba.conf` mit `hostssl` geregelt werden.
 
-Für lokale Tests:
+[Lokaler TLS-Generator](../../../../docs/TLS-de.md#lokale-zertifikate-erzeugen) für Tests mit Python 3.8 oder neuer und OpenSSL 3. Der folgende Aufruf erzeugt das Zertifikat bei der Ersteinrichtung und startet den TLS-Modus.
 
 ```bash
 ./scripts/up-local-tls.sh
@@ -96,7 +96,7 @@ Der Test verwendet Datenbankname und Anwendungspasswort aus der wirksamen Contai
 
 Adminer kann im TLS-Modus weiter genutzt werden. Der Server bleibt `postgres`; als Login sind `app_admin` oder `app_reader` vorgesehen. Der Override erzwingt für Adminers Datenbankverbindung `verify-full` und bindet nur das öffentliche CA-Zertifikat in Adminer ein. Das Serverzertifikat muss deshalb auch den SAN `DNS:postgres` enthalten. PostgreSQL akzeptiert TCP-Verbindungen dann nur verschlüsselt. Die Adminer-Weboberfläche selbst bleibt ausschließlich für lokale Tests per HTTP auf `127.0.0.1:8080` erreichbar.
 
-Manueller TLS-Ablauf:
+Alternativ bei der Ersteinrichtung mit leerem Zertifikatsverzeichnis:
 
 ```bash
 ./scripts/generate-local-tls.sh

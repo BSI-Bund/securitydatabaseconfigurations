@@ -59,6 +59,12 @@ This Windows folder contains no initialization script. Create the database, appl
 
 ## Configure TLS
 
+[Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with the Python launcher `py -3` and OpenSSL 3. From the `Windows` directory first restrict ACLs on the `ssl` output directory and private CA. Then transfer the generated files to the paths specified below.
+
+```powershell
+.\scripts\generate-local-tls.ps1
+```
+
 Server TLS lines in `my.ini` are commented out. The template therefore does not yet enforce a TLS connection configured by you. Follow the [shared TLS guide](../../../../docs/TLS.md) to create the CA, server certificate, and server key. Store them using the names specified in `ssl-ca`, `ssl-cert`, and `ssl-key`, and enable those server lines in `[mysqld]`. Client certificate options belong in an appropriate client section.
 
 Grant the service account read access to the private server key. Then configure the transport requirement (`require_secure_transport=ON` or appropriate account rules) and restart the service. Enable CA and hostname verification on clients. The exact check depends on the MariaDB or MySQL client; `SHOW SESSION STATUS LIKE 'Ssl_cipher';` shows encryption for the current connection.

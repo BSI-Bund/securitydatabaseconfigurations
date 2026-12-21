@@ -84,7 +84,7 @@ Initialization scripts run only with an empty data volume. Changes to `.env` do 
 
 PostgreSQL can accept TLS and non-TLS connections on the same port. To require TLS for TCP clients, enable TLS in `postgresql.conf` and use `hostssl` rules in `pg_hba.conf`.
 
-For local testing:
+[Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with Python 3.8 or later and OpenSSL 3. The following command generates the certificate on first setup and starts TLS mode.
 
 ```bash
 ./scripts/up-local-tls.sh
@@ -96,7 +96,7 @@ The test reads the database name and application password from the effective con
 
 Adminer can still be used in TLS mode. The server stays `postgres`; use `app_admin` or `app_reader` for login. The override enforces `verify-full` for Adminer's database connection and mounts only the public CA certificate into Adminer. The server certificate must therefore include SAN `DNS:postgres`. PostgreSQL then accepts TCP connections only when encrypted. The Adminer web UI itself remains available over HTTP on `127.0.0.1:8080` exclusively for local tests.
 
-Manual TLS flow:
+Alternatively, for a first setup with an empty certificate directory:
 
 ```bash
 ./scripts/generate-local-tls.sh

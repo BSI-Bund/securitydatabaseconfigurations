@@ -151,6 +151,14 @@ Für die Konfiguration wird die Verwendung der Web UI empfohlen.
 
 ### TLS & Verschlüsselung
 
+[Lokaler TLS-Generator](../../../../docs/TLS-de.md#lokale-zertifikate-erzeugen) für Tests mit Python 3.8 oder neuer und OpenSSL 3. Im Verzeichnis `Linux/` den Beispielnamen durch den DNS-Namen des Datenbank-Endpunkts ersetzen.
+
+```bash
+./scripts/generate-local-tls.sh --host cache.example.test
+```
+
+Für einen Testcluster `ssl/server.crt` und `ssl/server.key` über die [Zertifikatsverwaltung](https://redis.io/docs/latest/operate/rs/security/certificates/) als Proxy-Zertifikat bereitstellen. Clients erhalten `ssl/ca.crt`. Der Generator ändert weder Cluster noch interne Zertifikate.
+
 TLS für Client-Verbindungen aktivieren. Die Option „Between databases“ betrifft Verbindungen zu anderen Clustern für „Replica Of“ oder Active-Active-Synchronisation; die Verschlüsselung der Shard-Replikation innerhalb desselben Clusters wird separat konfiguriert.
 
 #### Umsetzung in Management UI

@@ -59,6 +59,12 @@ Unter Windows enthält dieser Ordner kein Init-Skript. Datenbank, Anwendungsnutz
 
 ## TLS einrichten
 
+[Lokaler TLS-Generator](../../../../docs/TLS-de.md#lokale-zertifikate-erzeugen) für Tests mit dem Python-Launcher `py -3` und OpenSSL 3. Im Verzeichnis `Windows` zuerst die ACLs für den Ausgabeordner `ssl` und die private CA beschränken. Anschließend die erzeugten Dateien an die unten angegebenen Pfade übertragen.
+
+```powershell
+.\scripts\generate-local-tls.ps1
+```
+
 Die Server-TLS-Zeilen in `my.ini` sind auskommentiert. Die Vorlage erzwingt daher noch keine von dir konfigurierte TLS-Verbindung. Nach der [gemeinsamen TLS-Anleitung](../../../../docs/TLS-de.md) CA-, Serverzertifikat und Serverschlüssel erzeugen, unter den in `ssl-ca`, `ssl-cert` und `ssl-key` genannten Namen ablegen und die Serverzeilen im Abschnitt `[mysqld]` aktivieren. Client-Zertifikatsoptionen gehören in einen passenden Client-Abschnitt.
 
 Dem Dienstkonto Leserechte auf den privaten Serverschlüssel geben, danach die Transportanforderung (`require_secure_transport=ON` beziehungsweise passende Kontoregeln) setzen und den Dienst neu starten. Auf dem Client CA- und Namensprüfung aktivieren. Die genaue Prüfung hängt vom MariaDB- beziehungsweise MySQL-Client ab; `SHOW SESSION STATUS LIKE 'Ssl_cipher';` zeigt die Verschlüsselung der aktuellen Verbindung.

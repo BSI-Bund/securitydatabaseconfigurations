@@ -21,7 +21,13 @@ The configuration uses `C:\data\mongodb` for data and `C:\data\log` for logs. Cr
 New-Item -ItemType Directory -Force C:\data\mongodb, C:\data\log
 ```
 
-Follow the [TLS guide](../../../../docs/TLS.md) to create and prepare CA, server, and client certificates:
+[Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with the Python launcher `py -3` and OpenSSL 3. From the `Windows` directory first restrict ACLs on the `ssl` output directory and private CA. Then transfer the generated files to the paths specified below.
+
+```powershell
+.\scripts\generate-local-tls.ps1
+```
+
+Map the files from `ssl` as follows.
 
 | File | Contents |
 |------|----------|

@@ -22,11 +22,15 @@ cd mongodb-compose
 umask 077
 test -e .env || cp -n .env.example .env
 chmod 600 .env
-mkdir -p ssl
 ```
 
 1. Set unique credentials in `.env`. `MONGO_USER` and `MONGO_PASSWORD` are passed as `MONGO_INITDB_ROOT_USERNAME` and `MONGO_INITDB_ROOT_PASSWORD`: this account is created in the `admin` authentication database and receives the **cluster-wide `root` role**, despite the sample name `appuser`.
-2. Follow the [TLS guide](../../../../docs/TLS.md) to create CA, server, and client certificates. Server SANs must cover `localhost` and any container/DNS name actually used.
+2. [Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with Python 3.8 or later and OpenSSL 3. The following command generates `ssl/test-ca.pem`, `ssl/test-server1.pem`, `ssl/client.pem`.
+
+   ```bash
+   ./scripts/generate-local-tls.sh
+   ```
+
 3. Prepare these files in `mongodb-compose/ssl/`:
 
 | File | Contents and use |

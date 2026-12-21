@@ -46,12 +46,10 @@ For remote REST/GraphQL clients, expose only HTTPS and connect clients directly 
 Domains in `.env`, certificate SANs, and client connections must match. For the unchanged example domains:
 
 ```bash
-mkdir -p certs
-openssl req -x509 -newkey rsa:4096 -noenc -keyout certs/local.key -out certs/local.crt -days 365 -subj "/CN=weaviate.docker.localhost" -addext "basicConstraints=critical,CA:FALSE" -addext "keyUsage=critical,digitalSignature,keyEncipherment" -addext "extendedKeyUsage=serverAuth" -addext "subjectAltName=DNS:weaviate.docker.localhost"
-chmod 600 certs/local.key
+./scripts/generate-local-tls.sh
 ```
 
-This creates a local self-signed server certificate. Tests explicitly trust `certs/local.crt`; it does not replace certificate management for other environments. [`dynamic/tls.yml`](dynamic/tls.yml) loads `local.crt` and `local.key` and defines the header middleware. It also defines the router and backend service; the domain and backend port are populated from Traefik environment variables when loaded. Only `certs/local.crt` and `certs/local.key` are individually mounted read-only into Traefik; other files in the certificate directory are not exposed.
+[Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with Python 3.8 or later and OpenSSL 3. For a custom `WEAVIATE_DOMAIN`, pass the same name with `--host`. Clients trust `certs/ca.crt`. [`dynamic/tls.yml`](dynamic/tls.yml) loads `local.crt` and `local.key` and defines the header middleware. It also defines the router and backend service; the domain and backend port are populated from Traefik environment variables when loaded. Only `certs/local.crt` and `certs/local.key` are individually mounted read-only into Traefik; other files in the certificate directory are not exposed.
 
 The example domains must resolve to the local host. If local DNS does not already provide this, add these entries to `/etc/hosts`, or `C:\Windows\System32\drivers\etc\hosts` on Windows:
 
@@ -74,9 +72,9 @@ The proxy variant's `.env.example` disables embedding modules. Ollama is not nee
 read -r -s -p 'API key: ' WEAVIATE_API_KEY
 printf '\n'
 export WEAVIATE_API_KEY
-curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/.well-known/ready
-printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/meta -H @-
-printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/schema -H @-
+curl --fail-with-body --cacert certs/ca.crt https://weaviate.docker.localhost/v1/.well-known/ready
+printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body --cacert certs/ca.crt https://weaviate.docker.localhost/v1/meta -H @-
+printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body --cacert certs/ca.crt https://weaviate.docker.localhost/v1/schema -H @-
 ```
 
 These commands verify the server certificate; `-k` is not needed. Readiness only confirms service readiness. Also verify the authenticated request succeeds. Compose healthchecks inspect the local HTTP endpoint; they do not establish that TLS or API key checks work.

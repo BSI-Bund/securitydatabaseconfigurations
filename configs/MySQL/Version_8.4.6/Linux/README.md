@@ -33,11 +33,15 @@ cd mysql-compose
 umask 077
 test -e .env || cp -n .env.example .env
 chmod 600 .env
-mkdir -p ssl
 ```
 
 1. Set unique passwords in `.env` and adjust `DB_PORT` if needed.
-2. Follow the [TLS guide](../../../../docs/TLS.md) to prepare `ssl/ca-cert.pem`, `ssl/server-cert.pem`, and `ssl/server-key.pem`. Rename generated files as needed; do not copy the private CA key.
+2. [Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with Python 3.8 or later and OpenSSL 3. The following command generates `ssl/ca-cert.pem`, `ssl/server-cert.pem`, `ssl/server-key.pem`.
+
+   ```bash
+   ./scripts/generate-local-tls.sh
+   ```
+
 3. Certificate SANs must cover `localhost` and the Compose service name `mysql` so both host clients and Adminer can verify the server name.
 4. Mounts are already included. The startup wrapper copies only the three required PEM files from read-only `ssl/` into a private tmpfs directory and sets ownership and permissions for `mysql`. The private key receives mode `0600`; the log directory is initialized with suitable permissions in persistent volume `mysql_logs`. Only the three required files are mounted individually; other files in the source directory are not exposed inside the container.
 5. Make the public CA certificate `ssl/ca-cert.pem` readable by the Adminer container, for example with mode `0644`. Keep private keys restricted. Then check the configuration:

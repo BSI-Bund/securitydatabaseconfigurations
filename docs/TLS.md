@@ -4,6 +4,7 @@
 
 This guide describes a local OpenSSL example for CA, server, and client certificates. Integrate them into each DBMS using its own guide afterwards. Other environments can use existing certificates from their PKI.
 
+- [Generate local certificates](#generate-local-certificates)
 - [Prerequisites and working directory](#prerequisites-and-working-directory)
 - [1. Create the CA](#1-create-the-ca)
 - [2. Create the server certificate](#2-create-the-server-certificate)
@@ -11,6 +12,37 @@ This guide describes a local OpenSSL example for CA, server, and client certific
 - [4. Verify certificates](#4-verify-certificates)
 - [5. Prepare files for the respective DBMS](#5-prepare-files-for-the-respective-dbms)
 - [References](#references)
+
+## Generate local certificates
+
+For development and testing use the [shared generator](../scripts/generate-local-tls.py) with Python 3.8 or later and OpenSSL 3. It needs no third-party Python packages. When copying a template separately, copy the generator next to its launcher in the corresponding `scripts/` directory. A full checkout already includes it. Set `OPENSSL` to select an alternative OpenSSL 3 executable.
+
+Run in the listed directory after setting credentials and before first startup. For Redis substitute the actual DNS name of the database endpoint.
+
+| Template | Working directory | Command | Output |
+|---|---|---|---|
+| MariaDB | `Linux/mariadb-compose/` | `./scripts/generate-local-tls.sh` | `ssl/ca-cert.pem`, `server-cert.pem`, `server-key.pem` |
+| MySQL | `Linux/mysql-compose/` | `./scripts/generate-local-tls.sh` | `ssl/ca-cert.pem`, `server-cert.pem`, `server-key.pem` |
+| MongoDB | `Linux/mongodb-compose/` | `./scripts/generate-local-tls.sh` | `ssl/test-ca.pem`, `test-server1.pem`, `client.pem` |
+| PostgreSQL | `Linux/postgres-compose/` | `./scripts/generate-local-tls.sh` | `ssl/ca.crt`, `server.crt`, `server.key` |
+| Redis Enterprise | `Linux/` | `./scripts/generate-local-tls.sh --host cache.example.test` | `ssl/ca.crt`, `server.crt`, `server.key` |
+| Weaviate | `reverse-proxy-traefik/` | `./scripts/generate-local-tls.sh` | `certs/ca.crt`, `local.crt`, `local.key` |
+
+**Windows.** In each of the four native Windows templates work from `Windows\` with the Python launcher `py -3` and OpenSSL 3 on PATH. Restrict access to `ssl\` and the CA directory to your account using ACLs before generation. Output under `ssl\` uses the Linux filenames except for MongoDB, which uses `test-ca.pem`, `mongo-server1.pem` and `mongo-client.pem`. Copy only the required files to the configured service and client paths.
+
+```powershell
+.\scripts\generate-local-tls.ps1
+```
+
+**Trust and lifetime.** Each DBMS defaults to a dedicated development CA under `${XDG_DATA_HOME:-$HOME/.local/share}/db-sec-conf/<profile>-dev-ca`, normally under `%LOCALAPPDATA%\db-sec-conf\` on Windows. The profile is the lowercase DBMS name, using `redis` for Redis Enterprise. The generator creates a five-year CA once and reuses it. The local CA key is unencrypted for unattended operation. Keep it exclusively in its protected CA directory. Distribute only the public CA certificate to clients. Use your organizational PKI in production.
+
+- `CA_DIR` selects a private CA directory outside the Git checkout. `SSL_DIR` changes the output directory without changing Compose mounts. Relative paths refer to the working directory in the table. On Unix the CA directory requires mode `0700`, and private files get `0600`. MongoDB combines certificates and keys. Keep `client.pem` on the client.
+- Repeat `--host name` for additional DNS names or IP addresses. The four conventional database templates include the service name, `localhost` and `127.0.0.1`. For Redis and Traefik the supplied names form the entire SAN list. Traefik defaults to `weaviate.docker.localhost`. If you change it in `.env`, pass the new name explicitly with `--host`.
+- Issued certificates default to 365 days. Shorten this with `--days 30` or `DAYS=30`. The CA must remain valid longer. The generator verifies the chain, all server names and intended purposes before publishing files.
+- Existing files stop generation. For replacement, securely back up existing files and repeat the same command with `--renew` and all custom hostnames. The deployed CA must match the original CA. For expired CAs or previous self-signed certificates generate a fresh set in separate directories and update client trust.
+- After replacement recreate the affected containers with the same Compose variant (`up -d --force-recreate`), including both Compose files for PostgreSQL. Reload native services following their guides. Retest the connection with CA and hostname verification. Generation alone does not activate TLS.
+
+The remaining sections describe the alternative manual procedure with a passphrase-protected CA key.
 
 ## Prerequisites and working directory
 
@@ -82,7 +114,7 @@ Replace `localhost` in the verification command when connecting through another 
 | DBMS | Required format | Integration |
 |------|-----------------|-------------|
 | MariaDB and MySQL | Separate PEM files for the CA, server certificate, and server key | Use the filenames configured in `ssl-ca`, `ssl-cert`, and `ssl-key`; check container mounts and read permissions |
-| PostgreSQL | `ca.crt`, `server.crt`, `server.key` | Follow the platform TLS guide; the Linux template also includes its own local certificate generator |
+| PostgreSQL | `ca.crt`, `server.crt`, `server.key` | Follow the platform TLS guide |
 | MongoDB | Separate CA; server key and certificate combined in one PEM file; client PEM likewise | Linux and Windows guides specify filenames and destination paths |
 | Redis Enterprise | Certificates according to the Redis Enterprise administration model | Integrate through the documented administration tools |
 | Weaviate with Traefik | Certificate and key covering the proxy domain names | Follow the [Traefik guide](../configs/Weaviate/Version_1.34/reverse-proxy-traefik/README.md) |

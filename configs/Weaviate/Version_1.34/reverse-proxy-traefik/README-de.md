@@ -46,12 +46,10 @@ Für entfernte REST-/GraphQL-Clients ausschließlich den HTTPS-Zugang freigeben 
 Die Domainnamen in `.env`, den Zertifikats-SANs und der Client-Verbindung müssen übereinstimmen. Für die unveränderten Beispieldomains:
 
 ```bash
-mkdir -p certs
-openssl req -x509 -newkey rsa:4096 -noenc -keyout certs/local.key -out certs/local.crt -days 365 -subj "/CN=weaviate.docker.localhost" -addext "basicConstraints=critical,CA:FALSE" -addext "keyUsage=critical,digitalSignature,keyEncipherment" -addext "extendedKeyUsage=serverAuth" -addext "subjectAltName=DNS:weaviate.docker.localhost"
-chmod 600 certs/local.key
+./scripts/generate-local-tls.sh
 ```
 
-Das ist ein lokales selbstsigniertes Serverzertifikat. `certs/local.crt` wird bei den Tests ausdrücklich als vertrauenswürdig angegeben; es ersetzt keine Zertifikatsverwaltung für andere Umgebungen. Die Datei [`dynamic/tls.yml`](dynamic/tls.yml) bindet `local.crt` und `local.key` ein und definiert die Header-Middleware. Außerdem enthält sie Router und Backend-Service; die Domain und der Backend-Port werden beim Laden aus den Traefik-Umgebungsvariablen eingesetzt. Nur `certs/local.crt` und `certs/local.key` werden einzeln schreibgeschützt in Traefik eingebunden; weitere Dateien im Zertifikatsordner werden nicht bereitgestellt.
+[Lokaler TLS-Generator](../../../../docs/TLS-de.md#lokale-zertifikate-erzeugen) für Tests mit Python 3.8 oder neuer und OpenSSL 3. Bei abweichendem `WEAVIATE_DOMAIN` denselben Namen mit `--host` angeben. Die Clients vertrauen `certs/ca.crt`. Die Datei [`dynamic/tls.yml`](dynamic/tls.yml) bindet `local.crt` und `local.key` ein und definiert die Header-Middleware. Außerdem enthält sie Router und Backend-Service; die Domain und der Backend-Port werden beim Laden aus den Traefik-Umgebungsvariablen eingesetzt. Nur `certs/local.crt` und `certs/local.key` werden einzeln schreibgeschützt in Traefik eingebunden; weitere Dateien im Zertifikatsordner werden nicht bereitgestellt.
 
 Die Beispieldomains müssen auf den lokalen Host zeigen. Falls die lokale Namensauflösung dies nicht bereits erledigt, folgende Einträge in `/etc/hosts` beziehungsweise unter Windows in `C:\Windows\System32\drivers\etc\hosts` ergänzen:
 
@@ -74,9 +72,9 @@ Die `.env.example` dieser Proxy-Variante deaktiviert Embedding-Module. Für die 
 read -r -s -p 'API key: ' WEAVIATE_API_KEY
 printf '\n'
 export WEAVIATE_API_KEY
-curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/.well-known/ready
-printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/meta -H @-
-printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/schema -H @-
+curl --fail-with-body --cacert certs/ca.crt https://weaviate.docker.localhost/v1/.well-known/ready
+printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body --cacert certs/ca.crt https://weaviate.docker.localhost/v1/meta -H @-
+printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body --cacert certs/ca.crt https://weaviate.docker.localhost/v1/schema -H @-
 ```
 
 Die Befehle prüfen das Serverzertifikat; `-k` wird nicht benötigt. Readiness bestätigt nur Betriebsbereitschaft. Der authentifizierte Aufruf muss zusätzlich erfolgreich sein. Die Compose-Healthchecks prüfen den lokalen HTTP-Endpunkt und belegen keine funktionierende TLS- oder API-Key-Prüfung.

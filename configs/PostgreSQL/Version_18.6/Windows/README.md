@@ -77,6 +77,12 @@ The [`init_users.sql`](init_scripts/init_users.sql) script creates new roles wit
 
 ## TLS mode
 
+[Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with the Python launcher `py -3` and OpenSSL 3. From the `Windows` directory first restrict ACLs on the `ssl` output directory and private CA. Then transfer the generated files to the paths specified below.
+
+```powershell
+.\scripts\generate-local-tls.ps1
+```
+
 PostgreSQL can accept TLS and non-TLS connections on the same TCP port. To require TLS, enable `ssl = on` and use `hostssl` rows in `pg_hba.conf`.
 
 Included TLS-oriented files:
