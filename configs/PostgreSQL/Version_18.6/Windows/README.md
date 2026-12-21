@@ -223,5 +223,3 @@ This setup follows the [shared BSI alignment for all database templates](../../.
 - [PostgreSQL WAL settings](https://www.postgresql.org/docs/18/runtime-config-wal.html)
 - [PostgreSQL logging settings](https://www.postgresql.org/docs/18/runtime-config-logging.html)
 - [PostgreSQL client timeout settings](https://www.postgresql.org/docs/18/runtime-config-client.html)
-
-© 2026 - Secure database configurations

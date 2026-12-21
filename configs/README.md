@@ -93,5 +93,3 @@ The version mapping in each database README is authoritative. Shared BSI objecti
 - [PostgreSQL](PostgreSQL/README.md)
 - [Redis](Redis/README.md)
 - [Weaviate](Weaviate/README.md)
-
-© 2026 - Secure database configurations

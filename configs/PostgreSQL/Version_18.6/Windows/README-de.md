@@ -223,5 +223,3 @@ Für dieses Setup gilt das [gemeinsame BSI-Alignment für alle Datenbankvorlagen
 - [PostgreSQL WAL-Einstellungen](https://www.postgresql.org/docs/18/runtime-config-wal.html)
 - [PostgreSQL Logging-Einstellungen](https://www.postgresql.org/docs/18/runtime-config-logging.html)
 - [PostgreSQL Client-Timeout-Einstellungen](https://www.postgresql.org/docs/18/runtime-config-client.html)
-
-© 2026 - Sichere Datenbankkonfigurationen

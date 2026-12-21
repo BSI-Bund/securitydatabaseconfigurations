@@ -74,5 +74,3 @@ Zugangsdaten für jedes Konto separat festlegen. Patch-Management, Schutz von Ho
 Für lokale Tests stehen [einheitliche Startskripte zur Zertifikatserzeugung](docs/TLS-de.md#lokale-zertifikate-erzeugen) mit Python 3 und OpenSSL 3 bereit. Wer einen Vorlagenordner separat kopiert, benötigt zusätzlich [generate-local-tls.py](scripts/generate-local-tls.py) im jeweiligen Skriptordner.
 
 Die separate [TLS-Anleitung](docs/TLS-de.md) beschreibt die Erstellung und Prüfung von CA-, Server- und Client-Zertifikaten mit OpenSSL. Die jeweilige DBMS-Anleitung erklärt Dateiformat, Pfade, Einbindung und Client-Verbindung. Ein erzeugtes Zertifikat allein aktiviert TLS noch nicht.
-
-© 2026 – Sichere Datenbankkonfigurationen

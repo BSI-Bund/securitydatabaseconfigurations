@@ -390,5 +390,3 @@ SLOWLOG LEN
 - [Redis 8.0: Manage default user](https://redis.io/docs/latest/operate/rs/8.0/security/access-control/manage-users/default-user/)
 - [Redis: Enable TLS](https://redis.io/docs/latest/operate/rs/security/encryption/tls/enable-tls/)
 - [Redis 8.0: Internode encryption](https://redis.io/docs/latest/operate/rs/8.0/security/encryption/internode-encryption/)
-
-© 2026 – Secure Database Configurations

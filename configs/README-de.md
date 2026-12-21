@@ -93,5 +93,3 @@ Die Versionszuordnung in der jeweiligen Datenbank-README ist maßgeblich. Die ge
 - [PostgreSQL](PostgreSQL/README-de.md)
 - [Redis](Redis/README-de.md)
 - [Weaviate](Weaviate/README-de.md)
-
-© 2026 - Sichere Datenbankkonfigurationen

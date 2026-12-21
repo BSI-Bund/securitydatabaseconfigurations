@@ -345,5 +345,3 @@ docker volume rm <project>_postgres_data
 - [PostgreSQL logging settings](https://www.postgresql.org/docs/18/runtime-config-logging.html)
 - [PostgreSQL client timeout settings](https://www.postgresql.org/docs/18/runtime-config-client.html)
 - [Postgres Docker Official Image documentation](https://github.com/docker-library/docs/blob/master/postgres/README.md)
-
-© 2026 - Secure database configurations

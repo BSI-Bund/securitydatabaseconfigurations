@@ -25,5 +25,3 @@ Neue Zuordnungen und abweichende Vorlagen folgen der [gemeinsamen Versionsregel]
 ## BSI-Alignment
 
 Für **MySQL** gilt das [gemeinsame BSI-Alignment für alle Datenbankvorlagen](../README-de.md#bsi-alignment). Die [zentrale Umsetzungsübersicht](../README-de.md#umsetzung-je-datenbank) und die oben verlinkten Anleitungen beschreiben vorhandene Maßnahmen und noch erforderliche Schritte. Datenbankspezifische Hinweise ergänzen die gemeinsame Checkliste.
-
-© 2026 – Sichere Datenbankkonfigurationen

@@ -74,5 +74,3 @@ Set unique credentials before use. Set up patch management, host and file protec
 For local tests use the [shared certificate generation workflow](docs/TLS.md#generate-local-certificates) with Python 3 and OpenSSL 3. When copying a template separately include [generate-local-tls.py](scripts/generate-local-tls.py) in its scripts directory.
 
 The separate [TLS guide](docs/TLS.md) explains how to create and verify CA, server, and client certificates with OpenSSL. Each DBMS guide explains file formats, paths, integration, and client connections. Creating a certificate alone does not enable TLS.
-
-© 2026 – Secure database configurations
