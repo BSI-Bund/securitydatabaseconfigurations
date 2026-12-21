@@ -37,5 +37,5 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: ./validation/windows.ps1
+      - run: ./validation/windows.ps1 -TestMongoDB
         shell: pwsh

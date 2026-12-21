@@ -28,9 +28,9 @@ Im angegebenen Verzeichnis nach Einrichtung der Zugangsdaten und vor dem ersten 
 | Redis Enterprise | `Linux/` | `./scripts/generate-local-tls.sh --host cache.example.test` | `ssl/ca.crt`, `server.crt`, `server.key` |
 | Weaviate | `reverse-proxy-traefik/` | `./scripts/generate-local-tls.sh` | `certs/ca.crt`, `local.crt`, `local.key` |
 
-Neue Schlüssel verwenden ECDSA mit P-384. Zertifikate werden mit SHA-384 signiert. Vorhandene lokale CAs werden weiterverwendet. Für einen vollständigen Wechsel von RSA eine separate CA und einen neuen Zertifikatssatz erzeugen und das Vertrauen der Clients aktualisieren. Für passwortgeschützte CA-Schlüssel den manuellen Ablauf unten verwenden.
+Neue Schlüssel verwenden standardmäßig ECDSA P-384. Für die [Windows-PEM-Dateien von MongoDB](../configs/MongoDB/Version_8/Windows/README-de.md) erzeugt `mongodb --windows` RSA-4096-Schlüssel für Server und Client. Die Zertifikate werden mit SHA-384 signiert. Vorhandene Entwicklungs-CAs werden weiterverwendet. Bei manueller Erstellung für diese Ausnahme unten in den Befehlen für `server.key` und `client.key` jeweils `-algorithm EC -pkeyopt ec_paramgen_curve:secp384r1` durch `-algorithm RSA -pkeyopt rsa_keygen_bits:4096` ersetzen.
 
-**Windows.** In den vier nativen Windows-Vorlagen im jeweiligen Ordner `Windows\` mit dem Python-Launcher `py -3` und OpenSSL 3 im Suchpfad arbeiten. Vor der Erzeugung den Zugriff auf `ssl\` und das CA-Verzeichnis per ACL auf das eigene Konto beschränken. Die Ausgabe unter `ssl\` folgt den Linux-Dateinamen, für MongoDB gelten `test-ca.pem`, `mongo-server1.pem` und `mongo-client.pem`. Nur benötigte Dateien an die konfigurierten Dienst- und Clientpfade kopieren.
+**Windows.** In den vier nativen Windows-Vorlagen im jeweiligen Ordner `Windows\` mit Python ab 3.8 (`py -3`, `python` oder `python3`) und OpenSSL 3 im Suchpfad arbeiten. Vor der Erzeugung den Zugriff auf `ssl\` und das CA-Verzeichnis per ACL auf das eigene Konto beschränken. Die Ausgabe unter `ssl\` folgt den Linux-Dateinamen, für MongoDB gelten `test-ca.pem`, `mongo-server1.pem` und `mongo-client.pem`. Nur benötigte Dateien an die konfigurierten Dienst- und Clientpfade kopieren.
 
 ```powershell
 .\scripts\generate-local-tls.ps1

@@ -157,6 +157,13 @@ def main(kind):
                 url = "http://127.0.0.1:" + port
                 if proxy:
                     assert not compose("ps", "-q", "ollama")
+                    services = json.loads(compose("--profile", "ollama", "config", "--format", "json"))["services"]
+                    model = services["ollama"]
+                    assert model["read_only"] and not model.get("ports")
+                    assert "ALL" in model["cap_drop"] and "no-new-privileges:true" in model["security_opt"]
+                    assert set(model["networks"]) == {"models"}
+                    assert "models" in services["weaviate-db-proxy"]["networks"]
+                    assert "models" not in services["traefik"]["networks"]
                     assert not json.loads(compose("config", "--format", "json"))["services"]["weaviate-db-proxy"].get("ports")
                     host = env["WEAVIATE_DOMAIN"]
                     url = f"https://{host}:{port}"

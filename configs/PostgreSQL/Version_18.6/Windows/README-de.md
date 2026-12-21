@@ -77,7 +77,7 @@ Das Skript [`init_users.sql`](init_scripts/init_users.sql) legt neue Rollen mit 
 
 ## TLS-Modus
 
-[Lokaler TLS-Generator](../../../../docs/TLS-de.md#lokale-zertifikate-erzeugen) für Tests mit dem Python-Launcher `py -3` und OpenSSL 3. Im Verzeichnis `Windows` zuerst die ACLs für den Ausgabeordner `ssl` und die private CA beschränken. Anschließend die erzeugten Dateien an die unten angegebenen Pfade übertragen.
+[Lokaler TLS-Generator](../../../../docs/TLS-de.md#lokale-zertifikate-erzeugen) für Tests mit Python ab 3.8 (`py -3`, `python` oder `python3`) und OpenSSL 3. Im Verzeichnis `Windows` zuerst die ACLs für den Ausgabeordner `ssl` und die private CA beschränken. Anschließend die erzeugten Dateien an die unten angegebenen Pfade übertragen.
 
 ```powershell
 .\scripts\generate-local-tls.ps1

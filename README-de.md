@@ -77,6 +77,6 @@ Die separate [TLS-Anleitung](docs/TLS-de.md) beschreibt die Erstellung und Prüf
 
 ## Vorlagen prüfen und Sicherheitsprobleme melden
 
-Im Repository mit Python 3, OpenSSL 3, curl und Docker Compose beispielsweise `python3 validation/compose.py postgres` ausführen. Varianten sind `mysql`, `mariadb`, `mongodb`, `postgres`, `weaviate` und `proxy`. Die Tests erstellen eigene Compose-Projekte mit temporären Zugangsdaten und löschen anschließend deren Volumes. Der [Workflow](.github/workflows/validate.yml) prüft unter Windows zusätzlich Zeilenenden, Zertifikatserzeugung und Dateirechte. Native Datenbankdienste sind dort nicht Teil des Tests.
+Im Repository mit Python 3, OpenSSL 3, curl und Docker Compose beispielsweise `python3 validation/compose.py postgres` ausführen. Varianten sind `mysql`, `mariadb`, `mongodb`, `postgres`, `weaviate` und `proxy`. Die Tests erstellen eigene Compose-Projekte mit temporären Zugangsdaten und löschen anschließend deren Volumes. Der [Workflow](.github/workflows/validate.yml) prüft unter Windows zusätzlich Zeilenenden, Zertifikatserzeugung und Dateirechte. Für den Windows-Regressionstest lädt die CI MongoDB 8.0.13 als ZIP, prüft die SHA-256-Prüfsumme und startet eine temporäre Instanz auf Loopback für den mTLS-Test.
 
 Die Prüfungen ersetzen keine Abnahme der Zielumgebung oder BSI-Zertifizierung. [Sicherheitsprobleme vertraulich melden](SECURITY.md).

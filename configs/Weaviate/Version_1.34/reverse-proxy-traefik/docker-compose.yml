@@ -43,6 +43,7 @@ services:
 
     networks:
       - proxy
+      - models
 
   traefik:
     image: traefik:v3.5.6
@@ -95,15 +96,19 @@ services:
     image: ollama/ollama:0.7.0
     restart: unless-stopped
     profiles: ["ollama"]  # optional; start with: docker compose --profile ollama up -d
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    tmpfs:
+      - /tmp:mode=1777,nosuid,nodev
     networks:
-      - proxy
+      - models
     volumes:
       - ollama_data:/root/.ollama
-    ports:
-      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
 
 networks:
   proxy: {}
+  models: {}
 
 volumes:
   weaviate_data_proxy:

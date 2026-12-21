@@ -33,9 +33,8 @@ Die [Compose-Datei](docker-compose.yml) veröffentlicht die folgenden Zugänge:
 | Zugang | Host-Bindung der Vorlage | Transport |
 |--------|--------------------------|-----------|
 | Traefik | `127.0.0.1:80` und `127.0.0.1:443` | HTTP-Weiterleitung auf HTTPS; TLS-Termination |
-| Ollama, nur mit Profil `ollama` | `127.0.0.1:11434` | HTTP |
 
-Die Host-Ports werden über `TRAEFIK_HTTP_PORT`, `TRAEFIK_HTTPS_PORT` und `OLLAMA_PORT` gesteuert. Traefik verlangt TLS ab 1.2 und einen passenden SNI-Namen. Dashboard und Docker-Provider sind deaktiviert. Traefik läuft mit schreibgeschütztem Root-Dateisystem, ohne zusätzliche Privilegien bei der Programmausführung und nur mit `NET_BIND_SERVICE`. Intern verwendet Traefik HTTP zu Weaviate. Clients verbinden sich direkt per HTTPS mit dem konfigurierten DNS-Namen.
+Die Host-Ports werden über `TRAEFIK_HTTP_PORT` und `TRAEFIK_HTTPS_PORT` gesteuert. Traefik verlangt TLS ab 1.2 und einen passenden SNI-Namen. Dashboard und Docker-Provider sind deaktiviert. Traefik läuft mit schreibgeschütztem Root-Dateisystem, ohne zusätzliche Privilegien bei der Programmausführung und nur mit `NET_BIND_SERVICE`. Intern verwendet Traefik HTTP zu Weaviate. Clients verbinden sich direkt per HTTPS mit dem konfigurierten DNS-Namen.
 
 **Nur zur lokalen Diagnose** veröffentlicht die [optionale Zusatzdatei](docker-compose.direct.yml) HTTP und gRPC auf Loopback (`WEAVIATE_HTTP_PORT=8080`, `WEAVIATE_GRPC_PORT=50051`). Diese Zugänge umgehen die TLS-Terminierung. Zum Entfernen wieder nur die Basisdatei dieses Verzeichnisses mit `docker compose up -d` anwenden und die Ports kontrollieren.
 
@@ -93,9 +92,11 @@ Dann starten und Modelle laden:
 
 ```bash
 docker compose --profile ollama up -d
-docker compose exec ollama ollama pull nomic-embed-text
-docker compose exec ollama ollama pull llama3.2
+docker compose --profile ollama exec ollama ollama pull nomic-embed-text
+docker compose --profile ollama exec ollama ollama pull llama3.2
 ```
+
+Ollama teilt das Netzwerk `models` mit Weaviate. Port 11434 wird auch bei aktivem Profil nicht auf dem Host veröffentlicht. Die früheren Variablen `OLLAMA_PORT` und `OLLAMA_ENDPOINT` entfallen. Modelle im Container verwalten. Das Root-Dateisystem ist schreibgeschützt. Ollama kann in das Modell-Volume und nach `/tmp` schreiben und benötigt für Modell-Downloads ausgehenden Netzwerkzugriff.
 
 Weaviate erreicht Ollama intern über `http://ollama:11434`. Nur die beiden explizit gewählten Module sollen in `/v1/meta` erscheinen. Für den Standardbetrieb `ENABLE_MODULES=` leeren und den optionalen Dienst stoppen.
 

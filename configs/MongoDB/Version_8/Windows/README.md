@@ -21,11 +21,15 @@ The configuration uses `C:\data\mongodb` for data and `C:\data\log` for logs. Cr
 New-Item -ItemType Directory -Force C:\data\mongodb, C:\data\log
 ```
 
-[Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with the Python launcher `py -3` and OpenSSL 3. From the `Windows` directory first restrict ACLs on the `ssl` output directory and private CA. Then transfer the generated files to the paths specified below.
+[Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with Python 3.8 or newer (`py -3`, `python` or `python3`) and OpenSSL 3. From the `Windows` directory first restrict ACLs on the `ssl` output directory and private CA. Then transfer the generated files to the paths specified below.
 
 ```powershell
 .\scripts\generate-local-tls.ps1
 ```
+
+This template generates RSA-4096 keys for the server and client. [MongoDB 8.0.13 on Windows](https://github.com/mongodb/mongo/blob/r8.0.13/src/mongo/util/net/ssl_manager_windows.cpp#L795) rejects private ECDSA keys loaded from PEM files with error 140.
+
+**For existing ECDSA files**, verify the original development CA and output directory. Run `.\scripts\generate-local-tls.ps1 --renew` with the same extra `--host` values and password file if configured. The CA is retained. Deploy both new PEM files to the destinations below, check ACLs, restart the service and test login. No database reinitialization is required.
 
 Map the files from `ssl` as follows.
 

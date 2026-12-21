@@ -77,6 +77,6 @@ The separate [TLS guide](docs/TLS.md) explains how to create and verify CA, serv
 
 ## Testing templates and reporting security issues
 
-With Python 3, OpenSSL 3, curl and Docker Compose, run e.g. `python3 validation/compose.py postgres` from the repository. Choices are `mysql`, `mariadb`, `mongodb`, `postgres`, `weaviate` and `proxy`. Tests create separate Compose projects with temporary credentials and remove their volumes afterwards. The [workflow](.github/workflows/validate.yml) also checks line endings, certificate generation and file permissions on Windows. It does not test native database services there.
+With Python 3, OpenSSL 3, curl and Docker Compose, run e.g. `python3 validation/compose.py postgres` from the repository. Choices are `mysql`, `mariadb`, `mongodb`, `postgres`, `weaviate` and `proxy`. Tests create separate Compose projects with temporary credentials and remove their volumes afterwards. The [workflow](.github/workflows/validate.yml) also checks line endings, certificate generation and file permissions on Windows. For the Windows regression test, CI downloads the MongoDB 8.0.13 ZIP, checks its SHA-256 digest and launches a temporary instance on loopback for an mTLS handshake.
 
 These checks do not replace deployment validation or constitute BSI certification. [Report security issues privately](SECURITY.md).

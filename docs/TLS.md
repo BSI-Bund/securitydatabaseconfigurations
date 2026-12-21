@@ -28,9 +28,9 @@ Run in the listed directory after setting credentials and before first startup. 
 | Redis Enterprise | `Linux/` | `./scripts/generate-local-tls.sh --host cache.example.test` | `ssl/ca.crt`, `server.crt`, `server.key` |
 | Weaviate | `reverse-proxy-traefik/` | `./scripts/generate-local-tls.sh` | `certs/ca.crt`, `local.crt`, `local.key` |
 
-New keys use ECDSA P-384 and certificates are signed with SHA-384. Existing local CAs are reused. For a full migration from RSA create a separate CA and new certificates and update client trust. Use the manual procedure below for a passphrase-protected CA key.
+New keys default to ECDSA P-384. For [MongoDB Windows PEM files](../configs/MongoDB/Version_8/Windows/README.md), `mongodb --windows` generates RSA-4096 server and client keys. Certificates are signed with SHA-384. Existing development CAs are reused. For this exception, when following the manual steps below replace `-algorithm EC -pkeyopt ec_paramgen_curve:secp384r1` with `-algorithm RSA -pkeyopt rsa_keygen_bits:4096` in the commands for `server.key` and `client.key`.
 
-**Windows.** In each of the four native Windows templates work from `Windows\` with the Python launcher `py -3` and OpenSSL 3 on PATH. Restrict access to `ssl\` and the CA directory to your account using ACLs before generation. Output under `ssl\` uses the Linux filenames except for MongoDB, which uses `test-ca.pem`, `mongo-server1.pem` and `mongo-client.pem`. Copy only the required files to the configured service and client paths.
+**Windows.** In each of the four native Windows templates work from `Windows\` with Python 3.8 or newer (`py -3`, `python` or `python3`) and OpenSSL 3 on PATH. Restrict access to `ssl\` and the CA directory to your account using ACLs before generation. Output under `ssl\` uses the Linux filenames except for MongoDB, which uses `test-ca.pem`, `mongo-server1.pem` and `mongo-client.pem`. Copy only the required files to the configured service and client paths.
 
 ```powershell
 .\scripts\generate-local-tls.ps1

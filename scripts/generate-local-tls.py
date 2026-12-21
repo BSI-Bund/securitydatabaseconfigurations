@@ -75,11 +75,11 @@ def prepare_ca(directory, profile, days, password_file):
     return key, cert, passin
 
 
-def issue(work, ca, days, names):
+def issue(work, ca, days, names, key_options):
     role = "server" if names else "client"
     key, csr, crt = (work / f"{role}.{ext}" for ext in ("key", "csr", "crt"))
     cn = names[0][1] if names and len(names[0][1]) <= 64 else f"local-{role}"
-    openssl("req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:secp384r1", "-noenc", "-subj", f"/CN={cn}",
+    openssl("req", "-newkey", *key_options, "-noenc", "-subj", f"/CN={cn}",
             "-keyout", key, "-out", csr)
     extensions = work / f"{role}.cnf"
     usage = "digitalSignature"
@@ -102,7 +102,11 @@ def issue(work, ca, days, names):
 def generate(args):
     profile = args.profile
     filenames = PROFILES[profile]
+    key_options = ("ec", "-pkeyopt", "ec_paramgen_curve:secp384r1")
     if args.windows and profile == "mongodb":
+        # mongod on Windows imports PEM private keys only with the rsaEncryption OID.
+        # The CA private key never goes to mongod. Keep the existing trust chain.
+        key_options = ("rsa:4096",)
         filenames = ("test-ca.pem", "mongo-server1.pem", "mongo-client.pem")
     if profile == "redis" and not args.host:
         raise ValueError("Specify the Redis database endpoint with --host")
@@ -162,10 +166,10 @@ def generate(args):
     try:
         ca = prepare_ca(ca_dir, profile, args.days, password_file)
         with tempfile.TemporaryDirectory(dir=ca_dir) as tmp:
-            server_key, server_cert = issue(Path(tmp), ca, args.days, names)
+            server_key, server_cert = issue(Path(tmp), ca, args.days, names, key_options)
             files = [(ca[1].read_bytes(), 0o644)]
             if profile == "mongodb":
-                client_key, client_cert = issue(Path(tmp), ca, args.days, [])
+                client_key, client_cert = issue(Path(tmp), ca, args.days, [], key_options)
                 files += [(server_key + server_cert, 0o600), (client_key + client_cert, 0o600)]
             else:
                 files += [(server_cert, 0o644), (server_key, 0o600)]

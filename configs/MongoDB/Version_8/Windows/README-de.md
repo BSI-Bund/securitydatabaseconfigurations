@@ -21,11 +21,15 @@ Die Konfiguration verwendet `C:\data\mongodb` für Daten und `C:\data\log` für 
 New-Item -ItemType Directory -Force C:\data\mongodb, C:\data\log
 ```
 
-[Lokaler TLS-Generator](../../../../docs/TLS-de.md#lokale-zertifikate-erzeugen) für Tests mit dem Python-Launcher `py -3` und OpenSSL 3. Im Verzeichnis `Windows` zuerst die ACLs für den Ausgabeordner `ssl` und die private CA beschränken. Anschließend die erzeugten Dateien an die unten angegebenen Pfade übertragen.
+[Lokaler TLS-Generator](../../../../docs/TLS-de.md#lokale-zertifikate-erzeugen) für Tests mit Python ab 3.8 (`py -3`, `python` oder `python3`) und OpenSSL 3. Im Verzeichnis `Windows` zuerst die ACLs für den Ausgabeordner `ssl` und die private CA beschränken. Anschließend die erzeugten Dateien an die unten angegebenen Pfade übertragen.
 
 ```powershell
 .\scripts\generate-local-tls.ps1
 ```
+
+Der Generator erstellt für diese Vorlage RSA-4096-Schlüssel für Server und Client. [MongoDB 8.0.13 unter Windows](https://github.com/mongodb/mongo/blob/r8.0.13/src/mongo/util/net/ssl_manager_windows.cpp#L795) lehnt private ECDSA-Schlüssel aus PEM-Dateien mit Fehler 140 ab.
+
+**Bei vorhandenen ECDSA-Dateien** zuerst die ursprüngliche Entwicklungs-CA und den Ausgabeordner prüfen. Zur Neuausstellung `.\scripts\generate-local-tls.ps1 --renew` mit denselben zusätzlichen `--host`-Werten und gegebenenfalls derselben Passwortdatei ausführen. Die CA bleibt erhalten. Beide neuen PEM-Dateien an die unten angegebenen Ziele übertragen, die ACLs prüfen, den Dienst neu starten und die Anmeldung testen. Die Datenbank muss dafür nicht neu initialisiert werden.
 
 Dateien aus `ssl` wie folgt zuordnen.
 

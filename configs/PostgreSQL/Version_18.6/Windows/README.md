@@ -77,7 +77,7 @@ The [`init_users.sql`](init_scripts/init_users.sql) script creates new roles wit
 
 ## TLS mode
 
-[Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with the Python launcher `py -3` and OpenSSL 3. From the `Windows` directory first restrict ACLs on the `ssl` output directory and private CA. Then transfer the generated files to the paths specified below.
+[Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with Python 3.8 or newer (`py -3`, `python` or `python3`) and OpenSSL 3. From the `Windows` directory first restrict ACLs on the `ssl` output directory and private CA. Then transfer the generated files to the paths specified below.
 
 ```powershell
 .\scripts\generate-local-tls.ps1

@@ -33,9 +33,8 @@ The [Compose file](docker-compose.yml) publishes these endpoints:
 | Endpoint | Template host binding | Transport |
 |----------|-----------------------|-----------|
 | Traefik | `127.0.0.1:80` and `127.0.0.1:443` | HTTP redirect to HTTPS; TLS termination |
-| Ollama, only with the `ollama` profile | `127.0.0.1:11434` | HTTP |
 
-Set host ports using `TRAEFIK_HTTP_PORT`, `TRAEFIK_HTTPS_PORT` and `OLLAMA_PORT`. Traefik requires TLS 1.2 or higher and matching SNI. Dashboard and Docker provider are disabled. Traefik uses a read-only root filesystem, no new privileges and only the `NET_BIND_SERVICE` capability. The internal connection to Weaviate uses HTTP. Clients connect directly via HTTPS to the configured DNS name.
+Set host ports using `TRAEFIK_HTTP_PORT` and `TRAEFIK_HTTPS_PORT`. Traefik requires TLS 1.2 or higher and matching SNI. Dashboard and Docker provider are disabled. Traefik uses a read-only root filesystem, no new privileges and only the `NET_BIND_SERVICE` capability. The internal connection to Weaviate uses HTTP. Clients connect directly via HTTPS to the configured DNS name.
 
 **For local diagnostics only**, the [optional override](docker-compose.direct.yml) publishes HTTP and gRPC on loopback (`WEAVIATE_HTTP_PORT=8080`, `WEAVIATE_GRPC_PORT=50051`). These connections bypass TLS termination. Remove the ports by reapplying just the base file in this directory with `docker compose up -d` and verify port bindings.
 
@@ -93,9 +92,11 @@ Then start the service and download models:
 
 ```bash
 docker compose --profile ollama up -d
-docker compose exec ollama ollama pull nomic-embed-text
-docker compose exec ollama ollama pull llama3.2
+docker compose --profile ollama exec ollama ollama pull nomic-embed-text
+docker compose --profile ollama exec ollama ollama pull llama3.2
 ```
+
+Ollama shares the `models` network with Weaviate. Port 11434 stays unpublished even when the profile is enabled. The old `OLLAMA_PORT` and `OLLAMA_ENDPOINT` variables are ignored. Manage models inside the container. The root filesystem is read-only. Ollama can write to the model volume and `/tmp` and needs outbound connectivity to download models.
 
 Weaviate reaches Ollama internally at `http://ollama:11434`. Only the two explicitly selected modules should appear in `/v1/meta`. For normal operation clear `ENABLE_MODULES=` and stop the optional service.
 

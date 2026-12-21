@@ -1,3 +1,4 @@
+param([switch]$TestMongoDB)
 $ErrorActionPreference = 'Stop'
 $root = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 $owner = [Security.Principal.WindowsIdentity]::GetCurrent().User
@@ -26,6 +27,10 @@ try {
             foreach ($rule in $rules) {
                 if ($rule.IdentityReference.Value -ne $owner.Value) { throw "Unexpected access to $file" }
             }
+        }
+        if ($profile -eq 'MongoDB' -and $TestMongoDB) {
+            $template = Join-Path $script.Directory.Parent.FullName 'mongod.conf'
+            & "$PSScriptRoot/mongodb-windows.ps1" -Work $env:SSL_DIR -Template $template
         }
     }
 } finally {
