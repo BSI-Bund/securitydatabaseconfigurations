@@ -1,8 +1,29 @@
-# <img src=weaviate-logo-w.png alt="Weaviate Logo" width="26"/> Weaviate - Konfigurationen
+# Weaviate – Konfigurationen
 
-## Versionen
+[Passwörter, API-Keys, Backup und Wiederherstellung](../../docs/Operations-de.md)
 
-Empfehlungen und Docker-Compose-Dateien sind verfügbar für:
-- **Version_1.34** (getestet mit 1.34.0)
+[English](README.md)
 
-© 2025 – Sichere Datenbankkonfigurationen
+## Version und Betriebsmodelle
+
+Vorlagenbasis: **1.34.0**, Ordner [`Version_1.34`](Version_1.34/).
+
+- [Docker Compose, lokale HTTP-API](Version_1.34/README-de.md)
+- [Docker Compose mit Traefik und TLS](Version_1.34/reverse-proxy-traefik/README-de.md)
+
+Beide Varianten verwenden getrennte Volumes. Die Proxy-Variante veröffentlicht direkte Zugänge nur mit dem optionalen Diagnose-Overlay.
+
+## Versionsgültigkeit und Prüfstand
+
+Die Vorlage im Ordner `Version_1.34` ist für 1.34.0 geprüft. Weitere 1.34-Patchstände und andere 1.x-Versionen sind nicht automatisch eingeschlossen.
+
+| Plattform / Variante | Versionszuordnung | Prüfstand am 16.11.2026 |
+|---|---|---|
+| Compose-Basisvariante | 1.34.0 | REST-Zugriff, API-Key-Authentifizierung und RBAC laufzeitgeprüft. |
+| Compose mit Traefik | 1.34.0 | HTTPS mit API-Key geprüft. Die Ollama-Modellinferenz wurde nicht geprüft. |
+
+Neue Zuordnungen und abweichende Vorlagen folgen der [gemeinsamen Versionsregel](../README-de.md#versionen-und-konfigurationsordner).
+
+## BSI-Alignment
+
+Für **Weaviate** gilt das [gemeinsame BSI-Alignment für alle Datenbankvorlagen](../README-de.md#bsi-alignment). Die [zentrale Umsetzungsübersicht](../README-de.md#umsetzung-je-datenbank) und die oben verlinkten Anleitungen beschreiben vorhandene Maßnahmen und noch erforderliche Schritte. Datenbankspezifische Hinweise ergänzen die gemeinsame Checkliste.

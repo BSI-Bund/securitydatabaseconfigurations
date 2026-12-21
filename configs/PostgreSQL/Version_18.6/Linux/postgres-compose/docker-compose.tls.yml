@@ -1,5 +1,5 @@
 # docker-compose.tls.yml
-# TLS override for PostgreSQL 18.6.
+# TLS override for the PostgreSQL template verified with 18.6 and 18.7.
 #
 # Generate certificates first:
 #   ./scripts/generate-local-tls.sh
@@ -9,11 +9,45 @@
 
 services:
   postgres:
+    entrypoint: ["/bin/sh", "/usr/local/bin/tls-entrypoint.sh"]
+    tmpfs:
+      - /etc/postgresql/ssl:mode=0700
     command:
       - "postgres"
       - "-c"
       - "config_file=/etc/postgresql/postgresql-tls.conf"
     volumes:
+      - ./scripts/tls-entrypoint.sh:/usr/local/bin/tls-entrypoint.sh:ro
       - ../postgresql-tls.conf:/etc/postgresql/postgresql-tls.conf:ro
       - ../pg_hba-tls.conf:/etc/postgresql/pg_hba-tls.conf:ro
-      - ./ssl:/etc/postgresql/ssl:ro
+      - type: bind
+        source: ./ssl/server.crt
+        target: /run/tls-source/server.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./ssl/server.key
+        target: /run/tls-source/server.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./ssl/ca.crt
+        target: /run/tls-source/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+
+  adminer:
+    environment:
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /etc/adminer/tls/ca.crt
+    volumes:
+      - ./adminer-tls.php:/var/www/html/plugins-enabled/tls.php:ro
+      - type: bind
+        source: ./ssl/ca.crt
+        target: /etc/adminer/tls/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false

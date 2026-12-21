@@ -1,16 +1,23 @@
-# <img src="https://www.vectorlogo.zone/logos/postgresql/postgresql-icon.svg" alt="PostgreSQL Logo" width="26"/> PostgreSQL - Windows
+# PostgreSQL - Windows
+
+[Passwords, API keys, backup and recovery](../../../../docs/Operations.md)
+
+[Deutsch](README-de.md) · [Database overview](../../README.md) · [BSI-Alignment](../../../README.md#bsi-alignment)
 
 - [Security status](#security-status)
 - [Installation notes](#installation-notes)
 - [TLS mode](#tls-mode)
 - [Roles and login](#roles-and-login)
 - [Parameter reference](#parameter-reference)
+  - [Network and authentication](#network-and-authentication)
+  - [TLS](#tls)
+  - [Storage and durability](#storage-and-durability)
+  - [Logging and diagnostics](#logging-and-diagnostics)
+  - [Runtime limits](#runtime-limits)
 - [Init script](#init-script)
 - [Windows commands](#windows-commands)
 - [BSI alignment](#bsi-alignment)
 - [References](#references)
-
----
 
 ## Security status
 
@@ -18,7 +25,9 @@ This is a secure baseline, not a production guarantee. It uses localhost-only ac
 
 `postgres` is the bootstrap/maintenance role with superuser privileges. Use the example roles `app_admin` and `app_reader` for normal access.
 
-Before production use, replace all example passwords, enable TLS before remote access, restrict file ACLs, configure backups, test restore, and review Windows firewall/service permissions. No sample config can cover every security requirement of every deployment; secret management, encryption at rest, OS hardening, firewall rules, patch management, and application-layer controls still belong to the deployment.
+Before production use, set unique passwords, enable TLS before remote access, restrict file ACLs, configure backups, test restore, and review Windows firewall/service permissions. No sample config can cover every security requirement of every deployment; secret management, encryption at rest, OS hardening, firewall rules, patch management, and application-layer controls still belong to the deployment.
+
+Configure backup scheduling, encryption, off-host storage, retention, and restore tests separately on Windows; the Linux Compose helpers are not part of this setup. Plan WAL archiving for point-in-time recovery. Track PostgreSQL, host, and platform updates and define log scope, forwarding, and retention.
 
 ---
 
@@ -42,6 +51,8 @@ data_directory = 'C:/Program Files/PostgreSQL/18/data'
 hba_file = 'C:/Program Files/PostgreSQL/18/data/pg_hba.conf'
 ```
 
+Before startup, adapt paths in `postgresql.conf` and `pg_hba.conf` and copy them to the configuration location used by the service.
+
 Start the Windows service:
 
 ```powershell
@@ -51,12 +62,26 @@ net start postgresql-x64-18
 Open the PostgreSQL client:
 
 ```powershell
-"C:\Program Files\PostgreSQL\18\bin\psql.exe" -U app_admin -d appdb
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d postgres
+```
+
+After startup, check `SHOW config_file;` and `SHOW hba_file;` in an administrative session to identify the active files.
+
+The [`init_users.sql`](init_scripts/init_users.sql) script creates new roles with `NOLOGIN`. Run from this directory.
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d postgres -v ON_ERROR_STOP=1 -f .\init_scripts\init_users.sql
 ```
 
 ---
 
 ## TLS mode
+
+[Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with Python 3.8 or newer (`py -3`, `python` or `python3`) and OpenSSL 3. From the `Windows` directory first restrict ACLs on the `ssl` output directory and private CA. Then transfer the generated files to the paths specified below.
+
+```powershell
+.\scripts\generate-local-tls.ps1
+```
 
 PostgreSQL can accept TLS and non-TLS connections on the same TCP port. To require TLS, enable `ssl = on` and use `hostssl` rows in `pg_hba.conf`.
 
@@ -70,10 +95,10 @@ Recommended Windows flow:
 1. Create or install CA-issued certificates in `C:\postgresql\ssl\`.
 2. Restrict `server.key` ACLs to the PostgreSQL service account and administrators.
 3. Copy `pg_hba-tls.conf` to the data directory.
-4. Start PostgreSQL with `postgresql-tls.conf` or merge its TLS settings into the active `postgresql.conf`.
+4. Merge the TLS settings, including `hba_file`, from `postgresql-tls.conf` into the active `postgresql.conf` and restart the service. Alternatively, explicitly configure the service with `config_file=.../postgresql-tls.conf`; copying the file alone does not activate it.
 5. Connect clients with `sslmode=verify-full` and the trusted CA certificate.
 
-Certificate generation is also described in the repository [README](../../../../README.md#-tls-configuration).
+Certificate generation is also described in the [TLS guide](../../../../docs/TLS.md).
 
 ---
 
@@ -83,11 +108,23 @@ Recommended example roles:
 
 | Role | Purpose | Privileges |
 |------|---------|------------|
-| `app_admin` | Application/admin access to the sample database | Access to `appdb`, DDL/DML in schema `public`, no superuser |
+| `app_admin` | Write access and own objects in the sample database | Access to `appdb`, `CREATE` in schema `public`, `SELECT`/`INSERT`/`UPDATE`/`DELETE` on existing tables and sequence privileges, no superuser |
 | `app_reader` | Read-only access | Access to `appdb`, `SELECT` in schema `public`, no superuser |
 | `postgres` | Initialization, backup/restore, maintenance | Superuser; not for normal application access |
 
-Change the example passwords in `init_users.sql` before production-like use.
+Set a separate password for each new role in an interactive administrative psql session. Enable login only after the password change succeeds. Check the current state of existing roles.
+
+```text
+\password app_admin
+\password app_reader
+```
+
+```sql
+ALTER ROLE app_admin LOGIN;
+ALTER ROLE app_reader LOGIN;
+```
+
+After activation, both application roles have `LOGIN`, making them database users. `app_admin` has no general administration privileges: `ALTER` and `DROP` generally require object ownership. Table `public.users`, created by the initialization account, belongs to that account rather than `app_admin`.
 
 ---
 
@@ -97,7 +134,7 @@ Change the example passwords in `init_users.sql` before production-like use.
 
 | Option | Meaning | Recommendation |
 |--------|---------|----------------|
-| `listen_addresses` | Interface binding | `127.0.0.1`; use a trusted IP/VPN for remote access |
+| `listen_addresses` | Interface binding | `127.0.0.1,::1`; use a trusted IP/VPN for remote access |
 | `port` | PostgreSQL port | `5432` unless required otherwise |
 | `max_connections` | Concurrent connections | Start with 100; add pooling if needed |
 | `password_encryption` | Password hash format | `scram-sha-256` |
@@ -152,7 +189,7 @@ Change the example passwords in `init_users.sql` before production-like use.
 
 ## Init script
 
-`init_postgresql.bat` starts the service, runs `init_users.sql`, and prints selected configuration paths. Run it with administrator rights and replace `PGPASSWORD` before use.
+`init_scripts\init_postgresql.bat` applies the adjacent `init_users.sql` to the running service and shows active configuration paths. It does not start, stop, or reconfigure services. Set `POSTGRES_BIN`, `PGHOST`, `PGPORT`, and `PGUSER` if needed. Supply credentials through normal psql mechanisms; the batch file contains no password. SQL and connection failures return a nonzero exit code.
 
 ---
 
@@ -162,19 +199,15 @@ Change the example passwords in `init_users.sql` before production-like use.
 |---------|-------------|
 | `net start postgresql-x64-18` | Starts the PostgreSQL 18 Windows service. |
 | `net stop postgresql-x64-18` | Stops the PostgreSQL 18 Windows service cleanly. |
-| `sc qc postgresql-x64-18` | Shows service configuration. |
-| `sc query postgresql-x64-18` | Shows service status. |
+| `sc.exe qc postgresql-x64-18` | Shows service configuration. |
+| `sc.exe query postgresql-x64-18` | Shows service status. |
 | `tasklist /FI "IMAGENAME eq postgres.exe"` | Checks whether PostgreSQL processes are running. |
 
 ---
 
 ## BSI alignment
 
-This baseline is aligned with the BSI key points for database systems, the BSI practical guide for secure database systems, and APP.4.3. It covers baseline hardening, regulated setup, encrypted database connections, monitoring/logging, and backup/restore preparation.
-
-For production-like use, compare the configuration with protection needs, network exposure, secret management, backup/restore, and existing operations processes.
-
-See [BSI alignment notes](../BSI-Alignment.md) for the checklist.
+This setup follows the [shared BSI alignment for all database templates](../../../README.md#bsi-alignment). The [central implementation overview](../../../README.md#implementation-by-database) covers every DBMS; this README describes the PostgreSQL configuration and required operational tasks.
 
 ---
 
@@ -184,10 +217,9 @@ See [BSI alignment notes](../BSI-Alignment.md) for the checklist.
 - [PostgreSQL `pg_hba.conf` documentation](https://www.postgresql.org/docs/18/auth-pg-hba-conf.html)
 - [PostgreSQL password authentication and SCRAM](https://www.postgresql.org/docs/18/auth-password.html)
 - [PostgreSQL role attributes](https://www.postgresql.org/docs/18/role-attributes.html)
+- [PostgreSQL object privileges and ownership](https://www.postgresql.org/docs/18/sql-grant.html)
 - [PostgreSQL connection settings](https://www.postgresql.org/docs/18/runtime-config-connection.html)
 - [PostgreSQL resource settings](https://www.postgresql.org/docs/18/runtime-config-resource.html)
 - [PostgreSQL WAL settings](https://www.postgresql.org/docs/18/runtime-config-wal.html)
 - [PostgreSQL logging settings](https://www.postgresql.org/docs/18/runtime-config-logging.html)
 - [PostgreSQL client timeout settings](https://www.postgresql.org/docs/18/runtime-config-client.html)
-
-© 2026 - Secure database configurations

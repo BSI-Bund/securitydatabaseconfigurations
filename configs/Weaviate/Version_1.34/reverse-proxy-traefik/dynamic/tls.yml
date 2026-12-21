@@ -1,9 +1,33 @@
 tls:
+  options:
+    default:
+      minVersion: VersionTLS12
+      sniStrict: true
+      curvePreferences: [CurveP256, CurveP384]
+      cipherSuites:
+        - TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+        - TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+        - TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+        - TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
   certificates:
     - certFile: /certs/local.crt
       keyFile: /certs/local.key
 
 http:
+  routers:
+    weaviate:
+      rule: 'Host(`{{ env "WEAVIATE_DOMAIN" }}`)'
+      entryPoints:
+        - websecure
+      tls: {}
+      service: weaviate
+      middlewares:
+        - secure-headers
+  services:
+    weaviate:
+      loadBalancer:
+        servers:
+          - url: 'http://weaviate-db-proxy:{{ env "WEAVIATE_PORT" }}'
   middlewares:
     secure-headers:
       headers:

@@ -1,0 +1,41 @@
+name: Database templates
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        setup: [mysql, mariadb, postgres, mongodb, weaviate, proxy]
+        legacy: [false]
+        include:
+          - setup: mysql
+            mysql: '8.4.6'
+            legacy: true
+          - setup: postgres
+            postgres: '18.6'
+            legacy: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: matrix.setup == 'proxy'
+        run: python3 validation/certificates.py
+      - run: python3 validation/compose.py "${{ matrix.setup }}"
+        env:
+          POSTGRES_VERSION: ${{ matrix.postgres }}
+          MYSQL_VERSION: ${{ matrix.mysql }}
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./validation/windows.ps1 -TestMongoDB
+        shell: pwsh

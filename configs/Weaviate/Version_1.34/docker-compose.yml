@@ -1,11 +1,10 @@
 services:
   weaviate:
     image: cr.weaviate.io/semitechnologies/weaviate:${WEAVIATE_VERSION}
-    container_name: weaviate-db
     restart: on-failure:0
     command: ["--host","${WEAVIATE_HOST}","--port","${WEAVIATE_PORT}","--scheme","${WEAVIATE_SCHEME}"]
     ports:
-      - "127.0.0.1:${WEAVIATE_PORT}:${WEAVIATE_PORT}"
+      - "127.0.0.1:${WEAVIATE_HTTP_PORT:-${WEAVIATE_PORT}}:${WEAVIATE_PORT}"
     environment:
       TZ: ${TZ}
       # Basics
@@ -18,14 +17,14 @@ services:
       # Auth / RBAC
       AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: ${AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED}
       AUTHENTICATION_APIKEY_ENABLED: ${AUTHENTICATION_APIKEY_ENABLED}
-      AUTHENTICATION_APIKEY_ALLOWED_KEYS: ${WEAVIATE_API_KEYS}
+      AUTHENTICATION_APIKEY_ALLOWED_KEYS: ${WEAVIATE_API_KEYS:?Set WEAVIATE_API_KEYS in .env}
       AUTHENTICATION_APIKEY_USERS: ${WEAVIATE_API_USERS}
-      AUTHORIZATION_ENABLE_RBAC: ${AUTHORIZATION_ENABLE_RBAC}
+      AUTHORIZATION_RBAC_ENABLED: ${AUTHORIZATION_RBAC_ENABLED:-true}
       AUTHORIZATION_RBAC_ROOT_USERS: ${WEAVIATE_ROOT_USERS}
 
       # Modules (only if used — set in .env)
-      ENABLE_API_BASED_MODULES: ${ENABLE_API_BASED_MODULES}
-      ENABLE_MODULES: ${ENABLE_MODULES}
+      API_BASED_MODULES_DISABLED: "true"
+      ENABLE_MODULES: ${ENABLE_MODULES:-}
       # MODULES_CLIENT_TIMEOUT: "120s"   # optional for long LLM responses
       # LOG_LEVEL: "info"                # optional
     volumes:

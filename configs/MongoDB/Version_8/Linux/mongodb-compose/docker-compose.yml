@@ -1,7 +1,6 @@
 # docker-compose.yml
-# MongoDB 8
+# MongoDB 8.3.11 example; see ../README.md for version applicability
 # https://hub.docker.com/_/mongo
-# https://hub.docker.com/_/adminer
 # Start:
 # docker compose up -d
 # Stop:
@@ -10,25 +9,50 @@
 # docker compose logs -f
 services:
   mongodb:
-    image: mongo:8-noble
-    container_name: mongodb
+    image: mongo:8.3.11-noble
     environment:
-      MONGO_INITDB_DATABASE: ${MONGO_DATABASE}
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGO_DATABASE:?Set MONGO_DATABASE}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?Set MONGO_ROOT_USER in .env to the administrator username}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Set MONGO_PASSWORD in .env}
+      MONGO_APP_USER: ${MONGO_APP_USER:-appuser}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in .env}
+    entrypoint: ["/bin/sh", "/usr/local/bin/prepare-container.sh"]
+    tmpfs:
+      - /etc/ssl/mongodb:mode=0700
     command:
+      - 'mongod'
       - '--auth'
       - '--config'
       - '/etc/mongo/mongod.conf'
-      - '-vvv'
+    # Check the final server listener without mounting client credentials.
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qx mongod /proc/1/comm && grep -Eq ':6989 +[^ ]+ +0A ' /proc/net/tcp"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     volumes:
+      - ./initdb:/docker-entrypoint-initdb.d:ro
       - mongo:/data/db
-      - ../mongod.conf:/etc/mongo/mongod.conf
-      - ./test-ca.pem:/etc/ssl/mongodb/test-ca.pem
-      - ./test-server1.pem:/etc/ssl/mongodb/test-server1.pem
+      - mongo_logs:/var/log/mongodb
+      - ../mongod.conf:/etc/mongo/mongod.conf:ro
+      - ./container-entrypoint.sh:/usr/local/bin/prepare-container.sh:ro
+      - type: bind
+        source: ./ssl/test-ca.pem
+        target: /run/tls-source/test-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./ssl/test-server1.pem
+        target: /run/tls-source/test-server1.pem
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
-      - "127.0.0.1:27017:27017"
+      - "127.0.0.1:${DB_PORT:-27017}:27017"
 
 volumes:
+  mongo_logs:
   mongo:
   

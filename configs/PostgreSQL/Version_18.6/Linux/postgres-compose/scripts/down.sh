@@ -4,8 +4,9 @@ set -eu
 # Stops the PostgreSQL Compose stack. Set REMOVE_VOLUMES=1 to delete data too.
 
 COMPOSE_ENV_FILE="${COMPOSE_ENV_FILE:-.env}"
-if [ ! -f "$COMPOSE_ENV_FILE" ] && [ -f ".env.example" ]; then
-  COMPOSE_ENV_FILE=".env.example"
+if [ ! -f "$COMPOSE_ENV_FILE" ]; then
+  echo "Missing $COMPOSE_ENV_FILE. Configure credentials before running this script." >&2
+  exit 1
 fi
 
 compose_files="-f docker-compose.yml"
