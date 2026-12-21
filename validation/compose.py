@@ -67,6 +67,14 @@ def main(kind):
             return compose("exec", "-T", kind, *cmd, **kwargs)
 
         run("python3", ROOT / "scripts/init-env.py")
+        if kind == "mongodb":
+            # Use a non-default administrator to exercise migrated installations.
+            env["MONGO_ROOT_USER"] = "previous_admin"
+            settings = json.loads(compose("config", "--format", "json"))
+            assert settings["services"]["mongodb"]["environment"]["MONGO_INITDB_ROOT_USERNAME"] == "previous_admin"
+            env["MONGO_ROOT_USER"] = ""
+            compose("config", "--quiet", success=False)
+            env["MONGO_ROOT_USER"] = "previous_admin"
         if kind == "proxy":
             env["WEAVIATE_DOMAIN"] = "localhost"
             shutil.copytree(source / "example-clients-python", work / "example-clients-python",

@@ -56,7 +56,7 @@ Der Host-Port ist ausschließlich `127.0.0.1:${DB_PORT:-27017}`. `bindIp: 0.0.0.
 
 Ein leeres Volume erhält einen Administrator und über [10-app-user.js](mongodb-compose/initdb/10-app-user.js) ein auf `MONGO_DATABASE` begrenztes `readWrite`-Konto. Der Healthcheck prüft den finalen Serverprozess und den TCP-Listener, die Anmeldung wird separat getestet. `DB_PORT` steuert den Host-Port.
 
-**Bestehende Volumes:** Vor dem Update mit dem bisherigen Administrator prüfen, ob alle benötigten Konten SCRAM-SHA-256 unterstützen. `MONGO_USER` bleibt als alter Administratorname gültig, solange `MONGO_ROOT_USER` fehlt. Das neue Passwortfeld befüllen und das Anwendungskonto in der bisherigen Instanz über eine authentifizierte TLS-Sitzung separat anlegen. Ein Wechsel der `.env` ändert keine gespeicherten Konten.
+**Bestehende Volumes:** Vor dem Update mit dem bisherigen Administrator prüfen, ob alle benötigten Konten SCRAM-SHA-256 unterstützen. In der bestehenden `.env` den Schlüssel `MONGO_USER` in `MONGO_ROOT_USER` umbenennen. Den bisherigen Wert und `MONGO_PASSWORD` beibehalten. War der Administrator bisher `appuser`, gilt weiterhin `MONGO_ROOT_USER=appuser` für die Datenbank `admin`. Für das separate Anwendungskonto in `appdb` ein eigenes `MONGO_APP_PASSWORD` setzen und das Anwendungskonto in der bisherigen Instanz über eine authentifizierte TLS-Sitzung separat anlegen. Ein Wechsel der `.env` ändert keine gespeicherten Konten.
 
 ```javascript
 db.getSiblingDB("appdb").createUser({user:"appuser", pwd:passwordPrompt(), mechanisms:["SCRAM-SHA-256"], roles:[{role:"readWrite",db:"appdb"}]})
