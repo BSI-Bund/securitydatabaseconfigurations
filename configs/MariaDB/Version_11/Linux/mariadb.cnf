@@ -19,7 +19,7 @@ symbolic-links      = 0                       # Prevent symlink abuse
 #secure_file_priv    = /var/lib/mysql-files   # Restrict import/export to this path
 
 ### Storage & performance ###
-innodb_buffer_pool_size        = 4G           # 50–80% of RAM
+innodb_buffer_pool_size        = 4G           # Mostly InnoDB: 60-70% of available DB memory; see README
 innodb_log_file_size           = 256M         # Redo log size (workload dependent)
 innodb_file_per_table          = 1            # Separate .ibd per table
 innodb_flush_log_at_trx_commit = 1            # Write and flush redo log at commit; 2 can lose committed data

@@ -110,13 +110,15 @@ The following reference contains recommendations. Check effective values with `S
 
 | Option                       | Meaning                  | Recommendation |
 |------------------------------|--------------------------|----------------|
-| `innodb_buffer_pool_size`    | InnoDB buffer            | Tune for available RAM and workload |
+| `innodb_buffer_pool_size` | Cache for InnoDB data and indexes | For mostly InnoDB workloads, [60–70% of available RAM](https://mariadb.com/docs/server/ha-and-performance/mariadb-memory-allocation). Template `4G` |
 | `innodb_log_file_size`       | Redo log size            | 128–512 MB |
 | `innodb_file_per_table`      | Separate tablespace      | `1` |
 | `innodb_flush_log_at_trx_commit` | Write/flush redo log at commit | `1`; `2` can lose data after a crash |
 | `innodb_flush_method`        | I/O handling             | Do not apply automatically on Windows |
 | `aria_pagecache_buffer_size` | Aria cache               | ~128 MB (workload-dependent) |
 | `aria_log_file_size`         | Aria log size            | ~64 MB |
+
+**Sizing the buffer pool.** On shared hosts, first subtract the memory needed by Windows and other applications. Use the remaining database budget for the calculation. With 8 GiB available, try `5G` (62.5%) as a starting point. Check peak memory use including connections and temporary tables. Reduce the buffer pool if swapping persists.
 
 ### Character sets
 

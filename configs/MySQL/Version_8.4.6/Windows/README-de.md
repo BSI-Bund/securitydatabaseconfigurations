@@ -98,10 +98,12 @@ Die nachfolgende Referenz enthält Empfehlungen. Die tatsächlich wirksamen Wert
 
 | Option                          | Wirkung                         | Empfehlung |
 |---------------------------------|---------------------------------|------------|
-| `innodb_buffer_pool_size`       | Hauptcache                      | An verfügbaren RAM und Workload anpassen |
+| `innodb_buffer_pool_size` | Cache für InnoDB-Daten und -Indizes | Auf einem dedizierten Datenbankserver typischerweise [50–75 % des RAM](https://dev.mysql.com/doc/refman/8.4/en/memory-use.html). Vorlage `128M` |
 | `innodb_redo_log_capacity`      | Redo-Log-Gesamtgröße (≥8.0)     | 1–4 GB je nach Schreiblast |
 | `innodb_file_per_table`         | Separate Tablespaces            | `1` |
 | `innodb_flush_log_at_trx_commit` | Redo-Log bei Commit schreiben/synchronisieren | `1`; bei `2` ist Datenverlust nach einem Absturz möglich |
+
+**Puffer dimensionieren.** Auf gemeinsam genutzten Rechnern zuerst den Speicherbedarf von Windows und anderen Anwendungen abziehen. Für die Berechnung nur das verbleibende Datenbankbudget verwenden. Bei 8 GiB sind `4G` (50 %) ein vorsichtiger Startwert. Unter Spitzenlast den Speicherverbrauch einschließlich Verbindungen und temporärer Tabellen prüfen. Bei anhaltender Auslagerung den Puffer verkleinern.
 
 ### Zeichensätze
 

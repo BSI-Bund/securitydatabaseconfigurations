@@ -110,13 +110,15 @@ Die nachfolgende Referenz enthält Empfehlungen. Die tatsächlich wirksamen Wert
 
 | Option                       | Bedeutung                | Empfehlung |
 |------------------------------|--------------------------|------------|
-| `innodb_buffer_pool_size`    | RAM für InnoDB           | An verfügbaren RAM und Workload anpassen |
+| `innodb_buffer_pool_size` | Cache für InnoDB-Daten und -Indizes | Wenn überwiegend InnoDB-Tabellen genutzt werden, [60–70 % des verfügbaren RAM](https://mariadb.com/docs/server/ha-and-performance/mariadb-memory-allocation) einplanen. Vorlage `4G` |
 | `innodb_log_file_size`       | Redo-Log-Größe           | 128–512 MB |
 | `innodb_file_per_table`      | Separater Tablespace     | `1` |
 | `innodb_flush_log_at_trx_commit` | Redo-Log bei Commit schreiben/synchronisieren | `1`; bei `2` ist Datenverlust nach einem Absturz möglich |
 | `innodb_flush_method`        | I/O-Handling             | Unter Windows nicht pauschal übernehmen |
 | `aria_pagecache_buffer_size` | Aria-Cache               | ~128 MB (Workload-abhängig) |
 | `aria_log_file_size`         | Aria-Loggröße            | ~64 MB |
+
+**Puffer dimensionieren.** Auf gemeinsam genutzten Rechnern zuerst den Speicherbedarf von Windows und anderen Anwendungen abziehen. Für die Berechnung nur das verbleibende Datenbankbudget verwenden. Bei 8 GiB verfügbarem RAM sind `5G` (62,5 %) ein möglicher Startwert. Unter Spitzenlast den Speicherverbrauch einschließlich Verbindungen und temporärer Tabellen prüfen. Bei anhaltender Auslagerung den Puffer verkleinern.
 
 ### Zeichensätze
 

@@ -98,10 +98,12 @@ The following reference contains recommendations. Check effective values with `S
 
 | Option                          | Effect                          | Recommendation |
 |---------------------------------|---------------------------------|----------------|
-| `innodb_buffer_pool_size`       | Main cache                      | Tune for available RAM and workload |
+| `innodb_buffer_pool_size` | Cache for InnoDB data and indexes | On a dedicated database server, typically [50–75% of RAM](https://dev.mysql.com/doc/refman/8.4/en/memory-use.html). Template `128M` |
 | `innodb_redo_log_capacity`      | Total redo log size (≥8.0)      | 1–4 GB depending on write load |
 | `innodb_file_per_table`         | Separate tablespaces            | `1` |
 | `innodb_flush_log_at_trx_commit` | Write/flush redo log at commit | `1`; `2` can lose data after a crash |
+
+**Sizing the buffer pool.** On shared hosts, first subtract the memory needed by Windows and other applications. Use the remaining database budget for the calculation. With 8 GiB, try `4G` (50%) as a conservative starting point. Check peak memory use including connections and temporary tables. Reduce the buffer pool if swapping persists.
 
 ### Character sets
 

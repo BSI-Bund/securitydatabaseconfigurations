@@ -22,7 +22,7 @@ This template combines **MariaDB 11.8** and Adminer. The database configuration 
 
 ## Preparation
 
-Install Docker with Compose and provide enough memory for the configured buffers. The template sets `innodb_buffer_pool_size=4G`; adapt it to available memory before startup.
+Install Docker with Compose and provide enough memory for the configured buffers. The template sets `innodb_buffer_pool_size=4G`. Before startup, use the sizing example in the parameter reference to check that this fits the memory budget.
 
 Run all following Compose commands from `mariadb-compose/`. Starting from this README directory:
 
@@ -114,13 +114,15 @@ In that connection, check `SHOW SESSION STATUS LIKE 'Ssl_cipher';`.
 
 | Option                       | Meaning                  | Recommendation |
 |------------------------------|--------------------------|----------------|
-| `innodb_buffer_pool_size`    | InnoDB buffer            | Tune for available RAM and workload |
+| `innodb_buffer_pool_size` | Cache for InnoDB data and indexes | For mostly InnoDB workloads, [60–70% of available RAM](https://mariadb.com/docs/server/ha-and-performance/mariadb-memory-allocation). Template `4G` |
 | `innodb_log_file_size`       | Redo log size            | 128–512 MB |
 | `innodb_file_per_table`      | Separate tablespace      | `1` |
 | `innodb_flush_log_at_trx_commit` | Write/flush redo log at commit | `1`; `2` can lose data after a crash |
 | `innodb_flush_method`        | I/O handling             | `O_DIRECT` recommended |
 | `aria_pagecache_buffer_size` | Aria cache               | ~128 MB (workload-dependent) |
 | `aria_log_file_size`         | Aria log size            | ~64 MB |
+
+**Sizing the buffer pool.** The Compose template sets no memory limit. Base the calculation on the share available to the database container after reserving memory for the OS and other services. An effective container or VM limit caps this budget. With 8 GiB available, try `5G` (62.5%) as a starting point. Check peak memory use including connections and temporary tables. Reduce the buffer pool if swapping persists.
 
 ### Character sets
 

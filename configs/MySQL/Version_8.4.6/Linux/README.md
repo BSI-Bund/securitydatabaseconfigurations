@@ -24,7 +24,7 @@ This template combines **MySQL 8.4.13** and Adminer. The database configuration 
 
 ## Preparation
 
-Install Docker with Compose and provide enough memory for the configured buffers. The template sets `innodb_buffer_pool_size=4G`; adapt it to available memory before startup.
+Install Docker with Compose and provide enough memory for the configured buffers. The template sets `innodb_buffer_pool_size=4G`. Before startup, use the sizing example in the parameter reference to check that this fits the memory budget.
 
 Run all following Compose commands from `mysql-compose/`. Starting from this README directory:
 
@@ -116,11 +116,13 @@ In that connection, check `SHOW SESSION STATUS LIKE 'Ssl_cipher';`.
 
 | Option                       | Meaning                     | Recommendation |
 |------------------------------|-----------------------------|----------------|
-| `innodb_buffer_pool_size`    | InnoDB main cache           | Tune for available RAM and workload |
+| `innodb_buffer_pool_size` | Cache for InnoDB data and indexes | On a dedicated database server, typically [50–75% of RAM](https://dev.mysql.com/doc/refman/8.4/en/memory-use.html). Template `4G` |
 | `innodb_redo_log_capacity`   | Total redo log size (new)   | 1–4 GB depending on write load |
 | `innodb_file_per_table`      | Separate tablespace         | `1` |
 | `innodb_flush_log_at_trx_commit` | Write/flush redo log at commit | `1`; `2` can lose data after a crash |
 | `innodb_flush_method`        | I/O strategy                | `O_DIRECT` optional |
+
+**Sizing the buffer pool.** The Compose template sets no memory limit. Base the calculation on the share available to the database container after reserving memory for the OS and other services. An effective container or VM limit caps this budget. With 8 GiB, try `4G` (50%) as a conservative starting point. Check peak memory use including connections and temporary tables. Reduce the buffer pool if swapping persists.
 
 ### Character sets
 

@@ -22,7 +22,7 @@ Diese Vorlage kombiniert **MariaDB 11.8** und Adminer. Die Datenbankkonfiguratio
 
 ## Vorbereitung
 
-Voraussetzungen sind Docker mit Compose und ausreichend Arbeitsspeicher für die konfigurierten Puffer. Die Vorlage setzt `innodb_buffer_pool_size=4G`; diesen Wert vor dem Start an den verfügbaren Speicher anpassen.
+Voraussetzungen sind Docker mit Compose und ausreichend Arbeitsspeicher für die konfigurierten Puffer. Die Vorlage setzt `innodb_buffer_pool_size=4G`. Vor dem Start mit dem Rechenbeispiel in der Parameterreferenz prüfen, ob dieser Wert ins Speicherbudget passt.
 
 Alle folgenden Compose-Befehle werden im Verzeichnis `mariadb-compose/` ausgeführt. Ausgehend von diesem README-Verzeichnis:
 
@@ -114,13 +114,15 @@ In dieser Verbindung `SHOW SESSION STATUS LIKE 'Ssl_cipher';` prüfen.
 
 | Option                       | Bedeutung                | Empfehlung |
 |------------------------------|--------------------------|------------|
-| `innodb_buffer_pool_size`    | RAM für InnoDB           | An verfügbaren RAM und Workload anpassen |
+| `innodb_buffer_pool_size` | Cache für InnoDB-Daten und -Indizes | Wenn überwiegend InnoDB-Tabellen genutzt werden, [60–70 % des verfügbaren RAM](https://mariadb.com/docs/server/ha-and-performance/mariadb-memory-allocation) einplanen. Vorlage `4G` |
 | `innodb_log_file_size`       | Redo-Log-Größe           | 128–512 MB |
 | `innodb_file_per_table`      | Separater Tablespace     | `1` |
 | `innodb_flush_log_at_trx_commit` | Redo-Log bei Commit schreiben/synchronisieren | `1`; bei `2` ist Datenverlust nach einem Absturz möglich |
 | `innodb_flush_method`        | I/O-Handling             | `O_DIRECT` empfohlen |
 | `aria_pagecache_buffer_size` | Aria-Cache               | ~128 MB (Workload-abhängig) |
 | `aria_log_file_size`         | Aria-Loggröße            | ~64 MB |
+
+**Puffer dimensionieren.** Die Compose-Vorlage setzt kein eigenes RAM-Limit. Für die Berechnung nur den Anteil verwenden, der dem Datenbankcontainer nach Abzug der Reserven für Betriebssystem und andere Dienste bleibt. Ein gesetztes Container- oder VM-Limit bildet die Obergrenze. Bei 8 GiB verfügbarem RAM sind `5G` (62,5 %) ein möglicher Startwert. Unter Spitzenlast den Speicherverbrauch einschließlich Verbindungen und temporärer Tabellen prüfen. Bei anhaltender Auslagerung den Puffer verkleinern.
 
 ### Zeichensätze
 
