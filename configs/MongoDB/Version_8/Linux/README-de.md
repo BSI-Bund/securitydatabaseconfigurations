@@ -24,7 +24,7 @@ test -e .env || cp -n .env.example .env
 chmod 600 .env
 ```
 
-1. In `.env` ein eigenes Administrationspasswort setzen. `MONGO_USER` und `MONGO_PASSWORD` werden als `MONGO_INITDB_ROOT_USERNAME` und `MONGO_INITDB_ROOT_PASSWORD` übergeben: Dieses Konto wird in der Authentifizierungsdatenbank `admin` angelegt und erhält die **clusterweit wirksame Rolle `root`**, auch wenn der Beispielname `appuser` lautet.
+1. Für `MONGO_ROOT_USER` (Standard `dbadmin`, Datenbank `admin`) und `MONGO_APP_USER` (Standard `appuser`, Datenbank `appdb`) verschiedene Passwörter in `MONGO_PASSWORD` und `MONGO_APP_PASSWORD` setzen.
 2. [Lokaler TLS-Generator](../../../../docs/TLS-de.md#lokale-zertifikate-erzeugen) für Tests mit Python 3.8 oder neuer und OpenSSL 3. Der folgende Befehl erzeugt `ssl/test-ca.pem`, `ssl/test-server1.pem`, `ssl/client.pem`.
 
    ```bash
@@ -52,16 +52,24 @@ docker compose ps
 docker compose logs --tail 100 mongodb
 ```
 
-Der Host-Port ist ausschließlich `127.0.0.1:27017`. `bindIp: 0.0.0.0` gilt innerhalb des Containers. Das persistente Datenverzeichnis ist `/data/db`, entsprechend dem Volume `mongo`.
+Der Host-Port ist ausschließlich `127.0.0.1:${DB_PORT:-27017}`. `bindIp: 0.0.0.0` gilt innerhalb des Containers. Das persistente Datenverzeichnis ist `/data/db`, entsprechend dem Volume `mongo`.
 
-Beim ersten Start mit leerem Volume legt der Image-Entrypoint das Administrationskonto an. `MONGO_DATABASE` wählt eine Initialisierungsdatenbank; ohne entsprechende Schreiboperationen oder Init-Skripte erzeugt diese Variable allein keine befüllte Anwendungsdatenbank. Änderungen an `.env` ändern keine Konten in einem bereits initialisierten Volume.
+Ein leeres Volume erhält einen Administrator und über [10-app-user.js](mongodb-compose/initdb/10-app-user.js) ein auf `MONGO_DATABASE` begrenztes `readWrite`-Konto. Der Healthcheck prüft den finalen Serverprozess und den TCP-Listener, die Anmeldung wird separat getestet. `DB_PORT` steuert den Host-Port.
+
+**Bestehende Volumes:** Vor dem Update mit dem bisherigen Administrator prüfen, ob alle benötigten Konten SCRAM-SHA-256 unterstützen. `MONGO_USER` bleibt als alter Administratorname gültig, solange `MONGO_ROOT_USER` fehlt. Das neue Passwortfeld befüllen und das Anwendungskonto in der bisherigen Instanz über eine authentifizierte TLS-Sitzung separat anlegen. Ein Wechsel der `.env` ändert keine gespeicherten Konten.
+
+```javascript
+db.getSiblingDB("appdb").createUser({user:"appuser", pwd:passwordPrompt(), mechanisms:["SCRAM-SHA-256"], roles:[{role:"readWrite",db:"appdb"}]})
+```
+
+Beim bisherigen Standardkonto `appuser` in `admin` bleiben die Root-Rechte bestehen. Die Anwendung auf `authSource=appdb` und das neue Anwendungspasswort umstellen. In der Anwendungssitzung mit `db.runCommand({connectionStatus:1}).authInfo.authenticatedUserRoles` ausschließlich `readWrite` auf `appdb` bestätigen. Danach das bisherige Administratorpasswort wechseln und aus allen Anwendungen entfernen. Vor Änderungen an Administratorrechten einen getrennten funktionierenden Wartungszugang prüfen.
 
 ## Anmeldung und Prüfung
 
-Auf dem Host im Ordner `mongodb-compose/` ausführen. Den Benutzernamen an `MONGO_USER` anpassen; das Passwort wird interaktiv abgefragt:
+Auf dem Host im Ordner `mongodb-compose/` ausführen. Den Benutzernamen an `MONGO_ROOT_USER` anpassen; das Passwort wird interaktiv abgefragt:
 
 ```bash
-mongosh --host localhost --port 27017 --tls --tlsCAFile ssl/test-ca.pem --tlsCertificateKeyFile ssl/client.pem --username appuser --authenticationDatabase admin --password
+mongosh --host localhost --port 27017 --tls --tlsCAFile ssl/test-ca.pem --tlsCertificateKeyFile ssl/client.pem --username dbadmin --authenticationDatabase admin --password
 ```
 
 In der administrativen Sitzung:
@@ -71,7 +79,7 @@ db.adminCommand({ getCmdLineOpts: 1 })
 db.runCommand({ connectionStatus: 1 })
 ```
 
-Für die Anwendung anschließend ein eigenes Konto mit auf deren Datenbank begrenzten Rollen anlegen. Das Bootstrap-Root-Konto nicht als reguläres Anwendungskonto verwenden.
+Für die Anwendung denselben Befehl mit `--username appuser --authenticationDatabase appdb` und Anwendungspasswort verwenden.
 
 ## Konfiguration und Logs
 
@@ -83,6 +91,7 @@ systemLog:
   destination: file
   path: /var/log/mongodb/mongod.log
   logAppend: true
+  logRotate: rename
   verbosity: 0
 
 # Storage options
@@ -96,16 +105,19 @@ net:
   maxIncomingConnections: 200
   tls:
     mode: requireTLS
+    disabledProtocols: TLS1_0,TLS1_1
     certificateKeyFile: /etc/ssl/mongodb/test-server1.pem
     CAFile: /etc/ssl/mongodb/test-ca.pem
 
 # Security options
 security:
   authorization: enabled
+  javascriptEnabled: false
 
 # Parameters
 setParameter:
   enableLocalhostAuthBypass: false
+  authenticationMechanisms: SCRAM-SHA-256
 ```
 
 `maxIncomingConnections: 200` und `verbosity: 0` sind die Werte dieser Vorlage. Die Compose-Kommandozeile überschreibt die Log-Detailstufe nicht.

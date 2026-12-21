@@ -134,7 +134,7 @@ After activation, both application roles have `LOGIN`, making them database user
 
 | Option | Meaning | Recommendation |
 |--------|---------|----------------|
-| `listen_addresses` | Interface binding | `127.0.0.1`; use a trusted IP/VPN for remote access |
+| `listen_addresses` | Interface binding | `127.0.0.1,::1`; use a trusted IP/VPN for remote access |
 | `port` | PostgreSQL port | `5432` unless required otherwise |
 | `max_connections` | Concurrent connections | Start with 100; add pooling if needed |
 | `password_encryption` | Password hash format | `scram-sha-256` |

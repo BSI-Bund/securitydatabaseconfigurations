@@ -6,7 +6,6 @@
 services:
   postgres:
     image: postgres:${POSTGRES_VERSION:-18.7}
-    container_name: postgres
     restart: unless-stopped
     ports:
       - "127.0.0.1:${DB_PORT:-5432}:5432"
@@ -40,7 +39,6 @@ services:
 
   adminer:
     image: adminer:5.4.0
-    container_name: postgres-adminer
     restart: unless-stopped
     ports:
       - "127.0.0.1:${ADMINER_PORT:-8080}:8080"

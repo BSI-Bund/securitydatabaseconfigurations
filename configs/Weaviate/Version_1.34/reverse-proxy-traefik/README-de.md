@@ -26,20 +26,22 @@ chmod 600 .env
 
 In `.env` die API-Keys setzen und die Zuordnung zu `WEAVIATE_API_USERS` prüfen. `WEAVIATE_ROOT_USERS` bestimmt die Root-Identitäten; weiteren Nutzern passende Rollen zuweisen.
 
+Bei einem Update bestehende `.env` prüfen. Für den Standardbetrieb `ENABLE_MODULES=` leeren und `AUTHORIZATION_RBAC_ENABLED=true` setzen. Bisherige direkte HTTP- und gRPC-Zugänge entfallen. REST-Clients auf die HTTPS-Adresse mit CA-Prüfung umstellen. Für externe gRPC-Clients einen separaten TLS-Zugang einrichten.
+
 Die [Compose-Datei](docker-compose.yml) veröffentlicht die folgenden Zugänge:
 
 | Zugang | Host-Bindung der Vorlage | Transport |
 |--------|--------------------------|-----------|
-| Weaviate REST | `127.0.0.1:8080` | HTTP, direkter lokaler Zugang |
-| Weaviate gRPC | `127.0.0.1:50051` | Unverschlüsselt, standardmäßig veröffentlicht |
 | Traefik | `127.0.0.1:80` und `127.0.0.1:443` | HTTP-Weiterleitung auf HTTPS; TLS-Termination |
 | Ollama, nur mit Profil `ollama` | `127.0.0.1:11434` | HTTP |
 
-Die Traefik-Port-Mappings sind bereits auf `127.0.0.1:80:80` und `127.0.0.1:443:443` begrenzt. **Dashboard und unsicherer API-Zugang sind deaktiviert; es gibt keine Dashboard-Route.** Für gewollten Remote-Zugriff ausschließlich die benötigten API-Freigaben und Firewall-Regeln anpassen.
+Die Host-Ports werden über `TRAEFIK_HTTP_PORT`, `TRAEFIK_HTTPS_PORT` und `OLLAMA_PORT` gesteuert. Traefik verlangt TLS ab 1.2 und einen passenden SNI-Namen. Dashboard und Docker-Provider sind deaktiviert. Traefik läuft mit schreibgeschütztem Root-Dateisystem, ohne zusätzliche Privilegien bei der Programmausführung und nur mit `NET_BIND_SERVICE`. Intern verwendet Traefik HTTP zu Weaviate. Clients verbinden sich direkt per HTTPS mit dem konfigurierten DNS-Namen.
 
-Der direkte lokale HTTP-/gRPC-Zugang bleibt parallel verfügbar. TLS endet bei Traefik; die interne Verbindung zu Weaviate verwendet HTTP. Die im Compose gesetzten Container-Härtungsoptionen gelten für Weaviate, nicht pauschal für alle Services. Das Routing wird in `dynamic/tls.yml` über den File-Provider festgelegt; Traefik benötigt keinen Docker-Socket und keinen Docker-Provider. `WEAVIATE_DOMAIN` und `WEAVIATE_PORT` werden dem Traefik-Container für die dynamische Vorlage übergeben.
+**Nur zur lokalen Diagnose** veröffentlicht die [optionale Zusatzdatei](docker-compose.direct.yml) HTTP und gRPC auf Loopback (`WEAVIATE_HTTP_PORT=8080`, `WEAVIATE_GRPC_PORT=50051`). Diese Zugänge umgehen die TLS-Terminierung. Zum Entfernen wieder nur die Basisdatei dieses Verzeichnisses mit `docker compose up -d` anwenden und die Ports kontrollieren.
 
-Für entfernte REST-/GraphQL-Clients ausschließlich den HTTPS-Zugang freigeben und Clients direkt mit `https://` verbinden. Die lokale HTTP-/gRPC-Bindung nicht auf externe Interfaces erweitern: Diese Zugänge umgehen Traefiks TLS-Schutz. Für entfernte gRPC-Clients ist ein zusätzlicher TLS-geschützter Zugang nötig; diese Vorlage stellt ihn nicht bereit. Das Entfernen von Dashboard und Docker-Provider ändert API-Key-Authentifizierung und RBAC in Weaviate nicht.
+```bash
+docker compose -f docker-compose.yml -f docker-compose.direct.yml up -d
+```
 
 ## Zertifikat und Hostnamen
 
@@ -84,7 +86,6 @@ Die Befehle prüfen das Serverzertifikat; `-k` wird nicht benötigt. Readiness b
 Der Service `ollama` ist bereits mit einem Compose-Profil definiert. In `.env` zunächst setzen:
 
 ```dotenv
-ENABLE_API_BASED_MODULES=true
 ENABLE_MODULES=text2vec-ollama,generative-ollama
 ```
 
@@ -96,28 +97,18 @@ docker compose exec ollama ollama pull nomic-embed-text
 docker compose exec ollama ollama pull llama3.2
 ```
 
-Der Endpoint **aus Weaviate** ist `http://ollama:11434`. Der Endpoint **für den Client auf dem Host** ist `http://127.0.0.1:11434`. Modellnamen und Endpoints werden pro Collection konfiguriert. Der optionale Service verwendet als Beispiel `ollama/ollama:0.7.0`. Eine zur eigenen Modellanbindung passende Version auswählen und prüfen; Modellinferenz gehört nicht zum dokumentierten Laufzeitnachweis.
+Weaviate erreicht Ollama intern über `http://ollama:11434`. Nur die beiden explizit gewählten Module sollen in `/v1/meta` erscheinen. Für den Standardbetrieb `ENABLE_MODULES=` leeren und den optionalen Dienst stoppen.
 
 ## Python-Beispiele
 
-- [REST-Beispiel](example-clients-python/weaviate-rest-minimal.py): erstellt die Collection `Question`, lädt Beispieldaten aus dem Internet und schreibt Objekte.
-- [Ollama-Beispiel](example-clients-python/weaviate-ollama-client.py): prüft Modelle, erstellt beziehungsweise verwendet die Collection `QuestionOllama`, fügt ein Objekt ein und führt eine generative Suche aus.
-
-Eine Collection enthält Objekte mit definierten Properties. In der REST-API heißt das Feld für den Collection-Namen weiterhin `class`; dieser API-Bezeichner darf nicht durch `collection` ersetzt werden.
-
-Beide vorhandenen Skripte verbinden sich direkt mit dem lokalen HTTP-Endpunkt, das Ollama-Beispiel zusätzlich mit lokalem gRPC. Sie prüfen den Traefik-TLS-Zugang nicht. Wie oben einen einzelnen `WEAVIATE_API_KEY` exportieren und nach dem Test mit `unset WEAVIATE_API_KEY` entfernen. Die Beispiele verändern Daten und können bei wiederholtem Aufruf weitere Objekte erzeugen.
-
-In einer Python-Umgebung aus diesem README-Verzeichnis, nach der für das jeweilige Beispiel nötigen Vorbereitung:
+Die Beispiele verwenden Python 3 mit Standardbibliothek, den oben exportierten API-Key und `certs/ca.crt`. Bei abweichendem Namen oder Port `WEAVIATE_URL` auf die vollständige HTTPS-Adresse setzen. Das [REST-Beispiel](example-clients-python/weaviate-rest-minimal.py) schreibt eine lokale Beispielfrage und liest sie zurück. Das [Ollama-Beispiel](example-clients-python/weaviate-ollama-client.py) setzt die beiden geladenen Modelle voraus und nutzt GraphQL über HTTPS. Beide ändern Daten. Weder der direkte HTTP-Port noch gRPC müssen veröffentlicht werden.
 
 ```bash
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install requests 'weaviate-client>=4,<5'
-python example-clients-python/weaviate-rest-minimal.py
-python example-clients-python/weaviate-ollama-client.py
+python3 example-clients-python/weaviate-rest-minimal.py
+# Optional: Ollama
+python3 example-clients-python/weaviate-ollama-client.py
+unset WEAVIATE_API_KEY
 ```
-
-Das Ollama-Beispiel setzt aktivierte Module und geladene Modelle voraus. Eine zum Server passende Version des Python-Clients verwenden; die Installation oben begrenzt lediglich die Hauptversion auf 4.
 
 ## Betrieb und Daten
 
@@ -128,7 +119,7 @@ docker compose start
 docker compose down
 ```
 
-`down` erhält die Daten-Volumes. Backups, Aufbewahrung und Restore-Tests separat einrichten. Basis- und Proxy-Variante verwenden unterschiedliche Weaviate-Volumes und kollidieren ohne Portanpassung auf den lokalen Standardports.
+`down` erhält die Daten-Volumes. Backups, Aufbewahrung und Restore-Tests separat einrichten. Basis- und Proxy-Variante verwenden unterschiedliche Weaviate-Volumes.
 
 ## Referenzen
 

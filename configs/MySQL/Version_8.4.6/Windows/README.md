@@ -27,9 +27,11 @@ Use the [MySQL 8.4 MSI with MySQL Configurator](https://dev.mysql.com/doc/refman
 | Binaries | `C:\Program Files\MySQL\MySQL Server 8.4\bin` |
 | Active configuration, to verify in service settings | `C:\Program Files\MySQL\MySQL Server 8.4\my.ini` |
 | Initialized data directory | `C:\ProgramData\MySQL\MySQL Server 8.4\Data` |
-| Template log directory | `C:\Program Files\MySQL\MySQL Server 8.4\logs` |
+| Template log directory | `C:\ProgramData\MySQL\MySQL Server 8.4\logs` |
 
 The data directory must already have been initialized during installation. Creating an empty directory does not initialize the DBMS. Do not overwrite an existing data directory through reinitialization.
+
+**Before the first restart** provision the TLS files as described below. Under `C:/ProgramData/MySQL/MySQL Server 8.4` create `logs` and `Uploads` and restrict write access to the service account and administrators. Before changing existing paths, back up binary logs and their index and verify continuity.
 
 1. Determine the actual Windows service name; the examples below use `MySQL`.
 2. Use `sc.exe qc MySQL` to check which configuration the service loads. Keeping `my.ini` in the repository does not activate it.
@@ -50,12 +52,12 @@ Service changes require an administrator PowerShell. Do not run a second manuall
 Run client commands in a regular PowerShell; the `&` call operator executes the quoted program path.
 
 ```powershell
-& "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" --host=127.0.0.1 --user=root --password
+& "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" --host=127.0.0.1 --user=root --password --ssl-mode=VERIFY_IDENTITY --ssl-ca=C:/mysql/ssl/ca-cert.pem
 ```
 
 The password is requested interactively. Use administration accounts for setup and maintenance; give applications separate, restricted accounts.
 
-This Windows folder contains no initialization script. Create the database, application users, and privileges in an administrative SQL session according to application needs. Linux Compose environment variables do not create accounts here.
+For a new instance load [init_users.sql](init_scripts/init_users.sql) with `SOURCE` and the full local path in the administrative session. Output contains generated passwords. Do not record the session. New local accounts `app_admin` and `app_reader` remain locked. Set private passwords with protected account management, enable only required accounts and check permissions. Review existing accounts separately first.
 
 ## Configure TLS
 
@@ -65,9 +67,7 @@ This Windows folder contains no initialization script. Create the database, appl
 .\scripts\generate-local-tls.ps1
 ```
 
-Server TLS lines in `my.ini` are commented out. The template therefore does not yet enforce a TLS connection configured by you. Follow the [shared TLS guide](../../../../docs/TLS.md) to create the CA, server certificate, and server key. Store them using the names specified in `ssl-ca`, `ssl-cert`, and `ssl-key`, and enable those server lines in `[mysqld]`. Client certificate options belong in an appropriate client section.
-
-Grant the service account read access to the private server key. Then configure the transport requirement (`require_secure_transport=ON` or appropriate account rules) and restart the service. Enable CA and hostname verification on clients. The exact check depends on the MariaDB or MySQL client; `SHOW SESSION STATUS LIKE 'Ssl_cipher';` shows encryption for the current connection.
+The template enables `require_secure_transport=ON` and TLS 1.2/1.3. Set the CA certificate, server certificate and private key paths in `[mysqld]`. Restrict private key access to the service account and administrators. After restarting, connect with CA and hostname verification. `SHOW SESSION STATUS LIKE 'Ssl_cipher';` must return a cipher.
 
 ## Verify the configuration
 
@@ -84,7 +84,7 @@ The following reference contains recommendations. Check effective values with `S
 | `skip_name_resolve`     | Avoid DNS lookups             | `1`; use IPs in `CREATE USER` |
 | `max_connections`       | Concurrent connections        | 100–500 depending on workload |
 | `local_infile`          | Client file upload via SQL    | `0` (lock down hard) |
-| `secure_file_priv` | Directory for server-side file import/export | Set dedicated folder or `NULL` |
+| `secure_file_priv` | Server-side file import and export | `C:/ProgramData/MySQL/MySQL Server 8.4/Uploads` |
 | `lower_case_table_names`| Case semantics (Windows)      | `1` (required) |
 
 ### TLS/SSL
@@ -118,18 +118,17 @@ The following reference contains recommendations. Check effective values with `S
 |------------------------------|-------------------------------|----------------|
 | `log_error`                  | Error log                     | Always set |
 | `slow_query_log`             | Slow queries                  | Enable; `long_query_time=1–2s` |
-| `slow_query_log_file`        | Slow query log path           | e.g. `C:/Program Files/.../mysql-slow.log` |
+| `slow_query_log_file`        | Slow query log path           | e.g. `C:/ProgramData/MySQL/MySQL Server 8.4/logs/mysql-slow.log` |
 | `long_query_time`            | Slow threshold                | 1–2 s |
 | `log_queries_not_using_indexes` | Detect index misses        | Enable during tuning |
 | `general_log`                | Log all queries               | Prod: `0` |
-| `general_log_file`           | Path for general query log    | e.g. `C:/Program Files/MySQL/MySQL Server 8.4/logs/mysql-general.log` |
+| `general_log_file`           | Path for general query log    | e.g. `C:/ProgramData/MySQL/MySQL Server 8.4/logs/mysql-general.log` |
 
 ### binary log
 
 | Option                      | Recommendation / note         |
 |-----------------------------|-------------------------------|
 | `log-bin`, `log-bin-index`  | Binary log for PITR/replication |
-| `binlog_format`             | `ROW` recommended             |
 | `sync_binlog`               | `1` for durability            |
 | `binlog_expire_logs_seconds`| 7–14 days                     |
 

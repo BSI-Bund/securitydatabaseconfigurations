@@ -264,7 +264,7 @@ RPO bezeichnet den maximal akzeptablen Datenverlust, RTO die angestrebte Wiederh
 ./scripts/backup.sh
 ```
 
-Für beide folgenden Schritte den tatsächlichen Sicherungspfad verwenden. Die Prüfung benötigt einen laufenden PostgreSQL-Container. Sie prüft beide Dateien im Paket und liest den Dump vollständig. Sie führt keine SQL-Anweisungen aus.
+Die Prüfung akzeptiert bei `SHA256SUMS` sowohl das Textformat als auch das Binärformat mit `*` und Windows-Zeilenenden. Doppelte Einträge werden abgelehnt. Für beide folgenden Schritte den tatsächlichen Sicherungspfad verwenden. Die Prüfung benötigt einen laufenden PostgreSQL-Container. Sie prüft beide Dateien im Paket und liest den Dump vollständig. Sie führt keine SQL-Anweisungen aus.
 
 ```bash
 ./scripts/restore.sh --check backups/appdb-YYYYMMDDTHHMMSSZ.XXXXXX
@@ -322,7 +322,7 @@ Der folgende `up`-Befehl startet die Basisvariante ohne TLS. Für den TLS-Modus 
 docker compose up -d
 docker compose logs -f
 docker compose exec postgres psql -W -U app_admin -d appdb
-docker compose exec postgres psql -W -U postgres -d appdb -f /docker-entrypoint-initdb.d/check_config.sql
+docker compose exec -T postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < scripts/check_config.sql
 docker compose down
 ```
 

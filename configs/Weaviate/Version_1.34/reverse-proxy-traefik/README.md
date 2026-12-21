@@ -26,20 +26,22 @@ chmod 600 .env
 
 Set unique API keys in `.env` and check their mapping to `WEAVIATE_API_USERS`. `WEAVIATE_ROOT_USERS` determines root identities; assign appropriate roles to other users.
 
+On upgrade, review the existing `.env`. For default operation clear `ENABLE_MODULES=` and set `AUTHORIZATION_RBAC_ENABLED=true`. Direct HTTP and gRPC ports are no longer published by default. Move REST clients to the HTTPS origin with CA verification. Provide a separate TLS endpoint for remote gRPC clients.
+
 The [Compose file](docker-compose.yml) publishes these endpoints:
 
 | Endpoint | Template host binding | Transport |
 |----------|-----------------------|-----------|
-| Weaviate REST | `127.0.0.1:8080` | HTTP, direct local access |
-| Weaviate gRPC | `127.0.0.1:50051` | Unencrypted, published by default |
 | Traefik | `127.0.0.1:80` and `127.0.0.1:443` | HTTP redirect to HTTPS; TLS termination |
 | Ollama, only with the `ollama` profile | `127.0.0.1:11434` | HTTP |
 
-Traefik port mappings already bind to `127.0.0.1:80:80` and `127.0.0.1:443:443`. **The dashboard and insecure API access are disabled; no dashboard route exists.** For intended remote access, adjust only the required API exposure and firewall rules.
+Set host ports using `TRAEFIK_HTTP_PORT`, `TRAEFIK_HTTPS_PORT` and `OLLAMA_PORT`. Traefik requires TLS 1.2 or higher and matching SNI. Dashboard and Docker provider are disabled. Traefik uses a read-only root filesystem, no new privileges and only the `NET_BIND_SERVICE` capability. The internal connection to Weaviate uses HTTP. Clients connect directly via HTTPS to the configured DNS name.
 
-Direct local HTTP/gRPC access remains available. TLS terminates at Traefik; its internal connection to Weaviate uses HTTP. Compose container hardening options apply to Weaviate, not automatically to all services. Routing is defined in `dynamic/tls.yml` through the file provider; Traefik requires neither a Docker socket nor a Docker provider. `WEAVIATE_DOMAIN` and `WEAVIATE_PORT` are passed into the Traefik container for the dynamic template.
+**For local diagnostics only**, the [optional override](docker-compose.direct.yml) publishes HTTP and gRPC on loopback (`WEAVIATE_HTTP_PORT=8080`, `WEAVIATE_GRPC_PORT=50051`). These connections bypass TLS termination. Remove the ports by reapplying just the base file in this directory with `docker compose up -d` and verify port bindings.
 
-For remote REST/GraphQL clients, expose only HTTPS and connect clients directly using `https://`. Do not expand the local HTTP/gRPC bindings to external interfaces: these endpoints bypass Traefik TLS. Remote gRPC clients need an additional TLS-protected endpoint; this template does not provide one. Removing the dashboard and Docker provider does not change API-key authentication or RBAC in Weaviate.
+```bash
+docker compose -f docker-compose.yml -f docker-compose.direct.yml up -d
+```
 
 ## Certificate and hostnames
 
@@ -84,7 +86,6 @@ These commands verify the server certificate; `-k` is not needed. Readiness only
 The `ollama` service is already defined with a Compose profile. Set in `.env`:
 
 ```dotenv
-ENABLE_API_BASED_MODULES=true
 ENABLE_MODULES=text2vec-ollama,generative-ollama
 ```
 
@@ -96,28 +97,18 @@ docker compose exec ollama ollama pull nomic-embed-text
 docker compose exec ollama ollama pull llama3.2
 ```
 
-The endpoint **from Weaviate** is `http://ollama:11434`. The endpoint **for the client on the host** is `http://127.0.0.1:11434`. Models and endpoints are configured per collection. The optional service uses `ollama/ollama:0.7.0` as an example. Select and verify a version suitable for your model integration; model inference is outside the documented runtime verification.
+Weaviate reaches Ollama internally at `http://ollama:11434`. Only the two explicitly selected modules should appear in `/v1/meta`. For normal operation clear `ENABLE_MODULES=` and stop the optional service.
 
 ## Python examples
 
-- [REST example](example-clients-python/weaviate-rest-minimal.py): creates collection `Question`, downloads example data from the internet, and writes objects.
-- [Ollama example](example-clients-python/weaviate-ollama-client.py): checks models, creates or uses collection `QuestionOllama`, inserts an object, and performs a generative search.
-
-A collection contains objects with defined properties. The REST API still names the collection-name field `class`; do not replace this API identifier with `collection`.
-
-Both supplied scripts connect directly to the local HTTP endpoint; the Ollama example also uses local gRPC. They do not test the Traefik TLS endpoint. Export one configured `WEAVIATE_API_KEY` as shown above, then run `unset WEAVIATE_API_KEY` after testing. The examples modify data and may add more objects on repeated runs.
-
-From a Python environment in this README directory, after completing the prerequisites for the respective example:
+These examples use the Python 3 standard library, the exported API key and `certs/ca.crt`. For a custom host or port set `WEAVIATE_URL` to the full HTTPS origin. The [REST example](example-clients-python/weaviate-rest-minimal.py) inserts a local sample question and reads it back. The [Ollama example](example-clients-python/weaviate-ollama-client.py) requires both models and uses GraphQL over HTTPS. Both modify data. Neither requires direct HTTP or gRPC ports.
 
 ```bash
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install requests 'weaviate-client>=4,<5'
-python example-clients-python/weaviate-rest-minimal.py
-python example-clients-python/weaviate-ollama-client.py
+python3 example-clients-python/weaviate-rest-minimal.py
+# Optional: Ollama
+python3 example-clients-python/weaviate-ollama-client.py
+unset WEAVIATE_API_KEY
 ```
-
-The Ollama example requires enabled modules and downloaded models. Use a Python client version compatible with the server; the installation above only limits the major version to 4.
 
 ## Operations and data
 
@@ -128,7 +119,7 @@ docker compose start
 docker compose down
 ```
 
-`down` retains the data volumes. Set up backups, retention, and restore tests separately. Base and proxy variants use different Weaviate volumes and conflict on default local ports unless adjusted.
+`down` retains the data volumes. Set up backups, retention, and restore tests separately. Base and proxy variants use different Weaviate volumes.
 
 ## References
 

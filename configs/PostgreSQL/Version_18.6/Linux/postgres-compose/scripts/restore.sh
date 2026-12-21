@@ -86,7 +86,14 @@ verify_file() {
     echo "Missing or empty backup component: $1" >&2
     exit 1
   fi
-  EXPECTED_SHA="$(awk -v name="$1" '$2 == name { print $1; count++ } END { if (count != 1) exit 1 }' "$CHECKSUM_FILE")" || {
+  EXPECTED_SHA="$(awk -v name="$1" '{
+    sub(/\r$/, "")
+    # GNU SHA256SUMS uses a space for text and an asterisk for binary.
+    if (NF == 2 && ($2 == name || $2 == "*" name)) {
+      print $1
+      count++
+    }
+  } END { if (count != 1) exit 1 }' "$CHECKSUM_FILE")" || {
     echo "The checksum manifest must contain exactly one entry for $1." >&2
     exit 1
   }

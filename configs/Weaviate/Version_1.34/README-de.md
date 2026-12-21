@@ -25,14 +25,7 @@ chmod 600 .env
 
 In `.env` eigene API-Keys setzen. `WEAVIATE_API_KEYS` und `WEAVIATE_API_USERS` werden anhand ihrer Reihenfolge einander zugeordnet. Nur die in `WEAVIATE_ROOT_USERS` genannten Identitäten besitzen automatisch Root-Rechte; für weitere Nutzer passende RBAC-Rollen vergeben.
 
-Die Basisvorlage aktiviert in `.env.example` bereits `text2vec-ollama` und `generative-ollama`, enthält jedoch keinen Ollama-Service. Für einen einfachen REST-Test ohne Modellanbindung in `.env` setzen:
-
-```dotenv
-ENABLE_API_BASED_MODULES=false
-ENABLE_MODULES=
-```
-
-Für eine Modellanbindung stattdessen erreichbare Endpoints und Modelle pro Collection konfigurieren. Die [Traefik-Anleitung](reverse-proxy-traefik/README-de.md) beschreibt eine Variante mit optionalem Ollama-Service.
+Die Vorlage lässt `ENABLE_MODULES` leer und deaktiviert die automatische Modulladung mit [`API_BASED_MODULES_DISABLED=true`](https://docs.weaviate.io/deploy/configuration/env-vars). Für die [optionale Ollama-Anbindung](reverse-proxy-traefik/README-de.md) nur benötigte Module freigeben. Bei einem Update alte Modulwerte aus `.env` entfernen, die RBAC-Variable in `AUTHORIZATION_RBAC_ENABLED` umbenennen und nach dem Start `modules` in `/v1/meta` prüfen. Ohne Freigaben muss die Liste leer sein.
 
 ## Start und wirksame Einstellungen
 
@@ -51,7 +44,7 @@ Die Verbindung dieser Basisvariante nutzt HTTP. Für Zugriffe über nicht vertra
 
 ## Verbindung prüfen
 
-Compose liest `.env` zur Konfiguration; die Variablen werden dadurch nicht automatisch in die aufrufende Shell exportiert. Die folgenden Befehle verwenden deshalb den konkreten Standardport. Bei geändertem `WEAVIATE_PORT` entsprechend anpassen. In Bash einen einzelnen API-Key verdeckt eingeben.
+Compose liest `.env` zur Konfiguration; die Variablen werden dadurch nicht automatisch in die aufrufende Shell exportiert. Die folgenden Befehle verwenden deshalb den konkreten Standardport. Bei geändertem `WEAVIATE_HTTP_PORT` entsprechend anpassen. In Bash einen einzelnen API-Key verdeckt eingeben.
 
 ```bash
 curl --fail-with-body http://127.0.0.1:8080/v1/.well-known/ready
@@ -86,15 +79,15 @@ Der Readiness-Endpunkt prüft die Betriebsbereitschaft und belegt keine funktion
 | `AUTHENTICATION_APIKEY_ENABLED`             | API-Key Auth aktivieren                  | `"true"` |
 | `WEAVIATE_API_KEYS`                         | API-Keys (komma-separiert)               | Je Nutzer ein eigener zufälliger Schlüssel |
 | `WEAVIATE_API_USERS`                        | Users zu Keys (1:1-Reihenfolge)          | `admin,user` |
-| `AUTHORIZATION_ENABLE_RBAC`                 | RBAC aktivieren                          | `"true"` |
+| `AUTHORIZATION_RBAC_ENABLED`                 | RBAC aktivieren                          | `"true"` |
 | `WEAVIATE_ROOT_USERS`                       | Root-User (Admin)                        | `admin` |
 
 **Module (optional)**
 
 | Variable                   | Zweck                                 | Empfehlung |
 |---------------------------|---------------------------------------|-------------|
-| `ENABLE_API_BASED_MODULES`| API-basierte Module erlauben          | `"true"` |
-| `ENABLE_MODULES`          | Aktivierte Module                     | `text2vec-ollama,generative-ollama` |
+| `API_BASED_MODULES_DISABLED` | Automatische Modulladung deaktivieren | `true` in Compose |
+| `ENABLE_MODULES`          | Aktivierte Module                     | Leer lassen |
 
 > ℹ️ **Hinweis zu Modulen:** Modell & Endpoint (z. B. Ollama `http://ollama:11434`) werden **pro Collection im Client** gesetzt, nicht via `.env`.
 

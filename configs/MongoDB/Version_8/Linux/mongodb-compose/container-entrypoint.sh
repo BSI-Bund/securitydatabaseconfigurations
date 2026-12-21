@@ -1,6 +1,16 @@
 #!/bin/sh
 set -eu
 
+case "${MONGO_INITDB_DATABASE:-}" in
+    ""|admin|local|config)
+        echo "Set MONGO_DATABASE to a non-system database." >&2
+        exit 1 ;;
+esac
+if [ "$MONGO_APP_PASSWORD" = "$MONGO_INITDB_ROOT_PASSWORD" ]; then
+    echo "Use distinct administrator and application passwords." >&2
+    exit 1
+fi
+
 # Copy only the required TLS files to a private, in-memory directory. This
 # avoids relying on host UID/GID values for bind-mounted private keys.
 for file in test-ca.pem test-server1.pem; do

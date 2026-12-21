@@ -74,3 +74,9 @@ Set unique credentials before use. Set up patch management, host and file protec
 For local tests use the [shared certificate generation workflow](docs/TLS.md#generate-local-certificates) with Python 3 and OpenSSL 3. When copying a template separately include [generate-local-tls.py](scripts/generate-local-tls.py) in its scripts directory.
 
 The separate [TLS guide](docs/TLS.md) explains how to create and verify CA, server, and client certificates with OpenSSL. Each DBMS guide explains file formats, paths, integration, and client connections. Creating a certificate alone does not enable TLS.
+
+## Testing templates and reporting security issues
+
+With Python 3, OpenSSL 3, curl and Docker Compose, run e.g. `python3 validation/compose.py postgres` from the repository. Choices are `mysql`, `mariadb`, `mongodb`, `postgres`, `weaviate` and `proxy`. Tests create separate Compose projects with temporary credentials and remove their volumes afterwards. The [workflow](.github/workflows/validate.yml) also checks line endings, certificate generation and file permissions on Windows. It does not test native database services there.
+
+These checks do not replace deployment validation or constitute BSI certification. [Report security issues privately](SECURITY.md).

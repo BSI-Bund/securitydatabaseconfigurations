@@ -134,7 +134,7 @@ Nach der Freigabe sind beide Anwendungsrollen Rollen mit `LOGIN`, also Datenbank
 
 | Option | Bedeutung | Empfehlung |
 |--------|-----------|------------|
-| `listen_addresses` | Interface-Bindung | `127.0.0.1`; für Remote-Zugriff vertrauenswürdige IP/VPN nutzen |
+| `listen_addresses` | Interface-Bindung | `127.0.0.1,::1`; für Remote-Zugriff vertrauenswürdige IP/VPN nutzen |
 | `port` | PostgreSQL-Port | `5432`, sofern nichts anderes erforderlich ist |
 | `max_connections` | Gleichzeitige Verbindungen | Mit 100 starten; bei Bedarf Pooling nutzen |
 | `password_encryption` | Passwort-Hashformat | `scram-sha-256` |

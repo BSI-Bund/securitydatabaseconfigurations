@@ -24,11 +24,13 @@ SHOW VARIABLES LIKE 'max_connections';
 
 -- Security / hardening
 SHOW VARIABLES LIKE 'local_infile';        -- erwartet: OFF
-SHOW VARIABLES LIKE 'secure_file_priv';    -- empfohlen: Verzeichnis oder NULL (kein Import/Export)
-SHOW VARIABLES LIKE 'symbolic-links';      -- erwartet: 0 (deaktiviert)
+SHOW VARIABLES LIKE 'secure_file_priv';    -- empfohlen: /var/lib/mysql-files/
+SHOW VARIABLES LIKE 'have_symlink';
 
 -- TLS / SSL status
-SHOW VARIABLES LIKE 'have_ssl';            -- YES if SSL available
+SHOW VARIABLES LIKE 'require_secure_transport';
+SHOW VARIABLES LIKE 'ssl_ca';
+SHOW VARIABLES LIKE 'ssl_cipher';
 SHOW VARIABLES LIKE 'tls_version';         -- e.g. TLSv1.2,TLSv1.3
 SHOW STATUS    LIKE 'Ssl_cipher';          -- active cipher when TLS is used
 

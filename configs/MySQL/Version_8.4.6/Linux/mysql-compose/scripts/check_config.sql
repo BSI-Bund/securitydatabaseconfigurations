@@ -24,11 +24,12 @@ SHOW VARIABLES LIKE 'max_connections';
 
 -- Security / hardening
 SHOW VARIABLES LIKE 'local_infile';        -- erwartet: OFF
-SHOW VARIABLES LIKE 'secure_file_priv';    -- empfohlen: Verzeichnis oder NULL (kein Import/Export)
-SHOW VARIABLES LIKE 'symbolic-links';      -- erwartet: 0 (deaktiviert)
+SHOW VARIABLES LIKE 'secure_file_priv';    -- empfohlen: NULL
 
 -- TLS / SSL status
-SHOW VARIABLES LIKE 'have_ssl';            -- YES if SSL available
+SHOW VARIABLES LIKE 'require_secure_transport';
+SHOW VARIABLES LIKE 'ssl_ca';
+SHOW VARIABLES LIKE 'ssl_cipher';
 SHOW VARIABLES LIKE 'tls_version';         -- e.g. TLSv1.2,TLSv1.3
 SHOW STATUS    LIKE 'Ssl_cipher';          -- active cipher when TLS is used
 
@@ -56,10 +57,7 @@ SHOW VARIABLES LIKE 'log_bin_basename';
 SHOW VARIABLES LIKE 'binlog_format';
 SHOW VARIABLES LIKE 'sync_binlog';
 
--- Hinweis: Während der INIT-Phase können die folgenden Werte 0 sein.
--- Nach dem finalen Start erneut prüfen:
--- SHOW VARIABLES LIKE 'binlog_expire_logs_seconds';
--- SHOW VARIABLES LIKE 'expire_logs_days';
+SHOW VARIABLES LIKE 'binlog_expire_logs_seconds';
 
 -- Optional: temp tables (tune per workload)
 SHOW VARIABLES LIKE 'tmp_table_size';

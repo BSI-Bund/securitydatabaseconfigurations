@@ -50,6 +50,8 @@ chmod 600 .env
 docker compose config --quiet
 ```
 
+Die Konfiguration wird schreibgeschützt unter `/run/config-source/my.cnf` eingebunden. Der Entrypoint kopiert sie mit Modus `0644` nach `/etc/mysql/conf.d/my.cnf`. So lädt der Server die Datei auch bei offenen Bind-Mount-Rechten. Die Quelldatei auf dem Host vor Änderungen schützen. Der Healthcheck verlangt zusätzlich `require_secure_transport=ON` und `local_infile=OFF`. Für parallele Instanzen `DB_PORT` und `ADMINER_PORT` unterschiedlich wählen.
+
 Der Healthcheck liest das einzeilige Root-Passwort aus einer privaten Clientdatei im flüchtigen Dateisystem unter `/run/db-health`. Nach einem Passwortwechsel auch die Container-Konfiguration aktualisieren und den Container neu erstellen.
 
 TLS ist in `my.cnf` bereits mit expliziten Zertifikatspfaden und `require_secure_transport=ON` konfiguriert. Ohne die vorherige Zertifikatseinbindung ist die Vorlage nicht startfertig.
@@ -66,7 +68,7 @@ docker compose ps
 docker compose logs --tail 100 mysql
 ```
 
-Die Host-Ports sind auf `127.0.0.1` beschränkt: Datenbank `${DB_PORT:-3306}`, Adminer `8080`. `bind_address=0.0.0.0` betrifft die Interfaces **im Container** und wird für Verbindungen aus anderen Containern benötigt.
+Die Host-Ports sind auf `127.0.0.1` beschränkt: Datenbank `${DB_PORT:-3306}`, Adminer `${ADMINER_PORT:-8080}`. `bind_address=0.0.0.0` betrifft die Interfaces **im Container** und wird für Verbindungen aus anderen Containern benötigt.
 
 Die Variablen `MYSQL_USER` und `MYSQL_PASSWORD` legen beim ersten Start ein Anwendungskonto für `MYSQL_DATABASE` an. `MYSQL_ROOT_PASSWORD` gehört zum Administrationskonto. Initialisierungsskripte unter `initdb/` werden nur bei einem leeren Daten-Volume ausgeführt; Änderungen an `.env` ändern keine bestehenden Benutzerpasswörter.
 
@@ -80,7 +82,7 @@ Adminer ist unter `http://127.0.0.1:8080` erreichbar; `mysql` ist als Server vor
 
 ## Konfiguration prüfen
 
-Die Tabellen unten enthalten Empfehlungen; die tatsächlich gesetzten Werte stehen in `my.cnf`. Im DBMS unter anderem `SHOW VARIABLES LIKE 'require_secure_transport';`, `SHOW VARIABLES LIKE 'ssl_ca';` und `SHOW GRANTS;` prüfen. Die Datei `initdb/check_config.sql` enthält weitere lesende Prüfungen und kann aus einer administrativen Sitzung aufgerufen werden.
+Die Tabellen unten enthalten Empfehlungen; die tatsächlich gesetzten Werte stehen in `my.cnf`. Im DBMS unter anderem `SHOW VARIABLES LIKE 'require_secure_transport';`, `SHOW VARIABLES LIKE 'ssl_ca';` und `SHOW GRANTS;` prüfen. Die Datei `scripts/check_config.sql` enthält weitere lesende Prüfungen und kann aus einer administrativen Sitzung aufgerufen werden.
 
 Für den TLS-Test einen Client mit den oben erzeugten CA-Dateien verwenden und den Zertifikatsnamen prüfen. Ein Socket-Login und ein erfolgreicher Healthcheck belegen keine verschlüsselte TCP-Verbindung.
 
@@ -91,6 +93,12 @@ mysql --protocol=TCP --host=localhost --port=3306 --user=appuser --password --ss
 ```
 
 In dieser Verbindung `SHOW SESSION STATUS LIKE 'Ssl_cipher';` prüfen.
+
+Nach dem Start die [Prüfabfragen](mysql-compose/scripts/check_config.sql) im Compose-Verzeichnis ausführen. Die Socket-Verbindung prüft die Serverwerte. Den TLS-Test oben gesondert ausführen.
+
+```bash
+docker compose exec -T mysql mysql --defaults-extra-file=/run/db-health/client.cnf -uroot < scripts/check_config.sql
+```
 
 ## Parameterreferenz
 
@@ -103,7 +111,7 @@ In dieser Verbindung `SHOW SESSION STATUS LIKE 'Ssl_cipher';` prüfen.
 | `skip_name_resolve` | DNS-Lookups vermeiden            | `1`; nutze IPs in `CREATE USER` |
 | `max_connections`   | Maximale Verbindungen            | 100–500 nach Bedarf |
 | `local_infile`      | `LOAD DATA LOCAL INFILE`         | `0` (deaktiviert) |
-| `secure_file_priv` | Verzeichnis für serverseitigen Dateiimport/-export | Dedizierten Pfad setzen oder `NULL` (sperren) |
+| `secure_file_priv` | Serverseitiger Dateiimport und -export | `NULL` |
 
 ### TLS/SSL
 
@@ -167,7 +175,7 @@ Bei Zertifikatswechseln die Quelldateien in `ssl/` ersetzen und `docker compose 
 
 | Datei oder Mount | Zweck |
 |-----------------|-------|
-| `../my.cnf:/etc/mysql/conf.d/my.cnf:ro` | Serverkonfiguration |
+| `../my.cnf:/run/config-source/my.cnf:ro` | Serverkonfiguration |
 | `./initdb:/docker-entrypoint-initdb.d:ro` | Initialisierung beim ersten Start |
 | `mysql_data:/var/lib/mysql` | Persistente Daten |
 | `./ssl/{ca-cert.pem,server-cert.pem,server-key.pem}` | Drei einzelne schreibgeschützte Datei-Mounts unter `/run/tls-source/`; private Laufzeitkopien unter `/etc/mysql/ssl/` |

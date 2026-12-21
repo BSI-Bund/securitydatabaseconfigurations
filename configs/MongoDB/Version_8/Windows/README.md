@@ -33,11 +33,13 @@ Map the files from `ssl` as follows.
 |------|----------|
 | `C:\data\test-ca.pem` | Public CA certificate |
 | `C:\data\mongo-server1.pem` | Combined server key and certificate |
-| `C:\data\mongo-client.pem` | Combined client key and certificate |
+| `C:\db-client\mongo-client.pem` | Combined client key and certificate |
 
 Keep the private CA key off the database server. Server SANs must cover `localhost` or the actual DNS names used. The template also requires a client certificate; username/password authentication remains required.
 
 The supplied configuration binds exclusively to `127.0.0.1` on port **27018**. Deliberately adapt network exposure, TLS identities, and firewall rules for intended remote access.
+
+Store the client PEM in a private client directory. Run bootstrap in an interactive terminal so `passwordPrompt()` can read both passwords without echo.
 
 ## Create the administration account for a new instance
 
@@ -72,7 +74,7 @@ For persistent service operation, configure the actual Windows service to load t
 In a second PowerShell:
 
 ```powershell
-mongosh --host localhost --port 27018 --tls --tlsCAFile C:\data\test-ca.pem --tlsCertificateKeyFile C:\data\mongo-client.pem --username admin --authenticationDatabase admin --password
+mongosh --host localhost --port 27018 --tls --tlsCAFile C:\data\test-ca.pem --tlsCertificateKeyFile C:\db-client\mongo-client.pem --username admin --authenticationDatabase admin --password
 ```
 
 The password is requested interactively. The script creates user `admin` in the `admin` authentication database with the cluster-wide `root` role; create restricted application accounts separately.
@@ -89,6 +91,7 @@ systemLog:
   destination: file
   path: "C:\\data\\log\\mongod.log"
   logAppend: true
+  logRotate: rename
   verbosity: 0
 
 # Storage options
@@ -102,16 +105,19 @@ net:
   maxIncomingConnections: 200
   tls:
     mode: requireTLS
+    disabledProtocols: TLS1_0,TLS1_1
     certificateKeyFile: "C:\\data\\mongo-server1.pem"
     CAFile: "C:\\data\\test-ca.pem"
 
 # Security options
 security:
   authorization: enabled
+  javascriptEnabled: false
 
 # Parameters
 setParameter:
   enableLocalhostAuthBypass: false
+  authenticationMechanisms: SCRAM-SHA-256
 ```
 
 Set up backups, retention, and restore tests separately. This guide does not describe replication or high availability.

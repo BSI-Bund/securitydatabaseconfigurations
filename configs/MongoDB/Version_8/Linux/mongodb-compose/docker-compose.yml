@@ -10,11 +10,12 @@
 services:
   mongodb:
     image: mongo:8.3.11-noble
-    container_name: mongodb
     environment:
-      MONGO_INITDB_DATABASE: ${MONGO_DATABASE}
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
+      MONGO_INITDB_DATABASE: ${MONGO_DATABASE:?Set MONGO_DATABASE}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-${MONGO_USER:?Set MONGO_ROOT_USER}}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Set MONGO_PASSWORD in .env}
+      MONGO_APP_USER: ${MONGO_APP_USER:-appuser}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in .env}
     entrypoint: ["/bin/sh", "/usr/local/bin/prepare-container.sh"]
     tmpfs:
       - /etc/ssl/mongodb:mode=0700
@@ -23,7 +24,15 @@ services:
       - '--auth'
       - '--config'
       - '/etc/mongo/mongod.conf'
+    # Check the final server listener without mounting client credentials.
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qx mongod /proc/1/comm && grep -Eq ':6989 +[^ ]+ +0A ' /proc/net/tcp"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     volumes:
+      - ./initdb:/docker-entrypoint-initdb.d:ro
       - mongo:/data/db
       - mongo_logs:/var/log/mongodb
       - ../mongod.conf:/etc/mongo/mongod.conf:ro
@@ -41,7 +50,7 @@ services:
         bind:
           create_host_path: false
     ports:
-      - "127.0.0.1:27017:27017"
+      - "127.0.0.1:${DB_PORT:-27017}:27017"
 
 volumes:
   mongo_logs:

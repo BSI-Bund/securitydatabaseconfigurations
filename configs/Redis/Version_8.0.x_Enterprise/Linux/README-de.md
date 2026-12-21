@@ -151,6 +151,18 @@ Für die Konfiguration wird die Verwendung der Web UI empfohlen.
 
 ### TLS & Verschlüsselung
 
+Die [REST-Verwaltung](https://redis.io/docs/latest/operate/rs/networking/port-configurations/) auf TCP 9443 nur aus dem Administrationsnetz zulassen. Unverschlüsselten Verwaltungszugriff sperren. Standardzertifikate für Cluster Manager und Datenbank-Proxy über die [Zertifikatsverwaltung](https://redis.io/docs/latest/operate/rs/8.0/security/certificates/updating-certificates/) getrennt ersetzen. Bei mTLS die Client-CA hinterlegen und Verbindungen mit gültigem sowie fehlendem Clientzertifikat prüfen.
+
+Vor Änderungen die Clientkompatibilität, die installierte Version, Wartungszeit und Rückfallplan prüfen. Die ersten beiden Befehle ändern die [TLS-Mindestversion](https://redis.io/docs/latest/operate/rs/8.0/security/encryption/tls/tls-protocols/) clusterweit. Für die [interne Verschlüsselung](https://redis.io/docs/latest/operate/rs/8.0/security/encryption/internode-encryption/) die richtige Datenbank-ID einsetzen.
+
+```text
+rladmin cluster config min_control_TLS_version 1.2
+rladmin cluster config min_data_TLS_version 1.2
+rladmin tune db <database_id> data_internode_encryption enabled
+```
+
+Daten-, Persistenz- und Sicherungsvolumes separat verschlüsseln, etwa mit LUKS auf dem Host. Schlüssel außerhalb der Volumes verwahren. [Audit-Ereignisse](https://redis.io/docs/latest/operate/rs/8.0/security/audit-events/) je nach Build und Lizenz aktivieren und am Logziel anhand einer Testanmeldung prüfen.
+
 [Lokaler TLS-Generator](../../../../docs/TLS-de.md#lokale-zertifikate-erzeugen) für Tests mit Python 3.8 oder neuer und OpenSSL 3. Im Verzeichnis `Linux/` den Beispielnamen durch den DNS-Namen des Datenbank-Endpunkts ersetzen.
 
 ```bash

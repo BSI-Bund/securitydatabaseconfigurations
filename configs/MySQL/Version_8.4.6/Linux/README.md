@@ -50,6 +50,8 @@ chmod 600 .env
 docker compose config --quiet
 ```
 
+The entrypoint copies the read-only input at `/run/config-source/my.cnf` to `/etc/mysql/conf.d/my.cnf` with mode `0644` so permissive bind mounts do not prevent loading. Protect the source file against changes on the host. The health check also requires `require_secure_transport=ON` and `local_infile=OFF`. Choose distinct `DB_PORT` and `ADMINER_PORT` values for parallel instances.
+
 The health check reads the single-line root password from a private client file on temporary storage under `/run/db-health`. After rotation, update the container configuration and recreate the container.
 
 `my.cnf` already specifies certificate paths and `require_secure_transport=ON`. The template requires certificate integration before it is ready to start.
@@ -66,7 +68,7 @@ docker compose ps
 docker compose logs --tail 100 mysql
 ```
 
-Host ports are bound to `127.0.0.1`: database `${DB_PORT:-3306}`, Adminer `8080`. `bind_address=0.0.0.0` applies to interfaces **inside the container** and is needed for connections from other containers.
+Host ports are bound to `127.0.0.1`: database `${DB_PORT:-3306}`, Adminer `${ADMINER_PORT:-8080}`. `bind_address=0.0.0.0` applies to interfaces **inside the container** and is needed for connections from other containers.
 
 `MYSQL_USER` and `MYSQL_PASSWORD` create an application account for `MYSQL_DATABASE` on first startup. `MYSQL_ROOT_PASSWORD` belongs to the administration account. Scripts in `initdb/` run only with an empty data volume; editing `.env` does not change existing database passwords.
 
@@ -80,7 +82,7 @@ Adminer is available at `http://127.0.0.1:8080`, with `mysql` prefilled as the s
 
 ## Verify the configuration
 
-The tables below contain recommendations; `my.cnf` contains the actual settings. Check, among others, `SHOW VARIABLES LIKE 'require_secure_transport';`, `SHOW VARIABLES LIKE 'ssl_ca';`, and `SHOW GRANTS;`. `initdb/check_config.sql` contains further read-only checks and can be run from an administrative session.
+The tables below contain recommendations; `my.cnf` contains the actual settings. Check, among others, `SHOW VARIABLES LIKE 'require_secure_transport';`, `SHOW VARIABLES LIKE 'ssl_ca';`, and `SHOW GRANTS;`. `scripts/check_config.sql` contains further read-only checks and can be run from an administrative session.
 
 Use a client with the generated CA files and certificate name verification for the TLS test. A socket login or successful healthcheck does not prove that a TCP connection is encrypted.
 
@@ -91,6 +93,12 @@ mysql --protocol=TCP --host=localhost --port=3306 --user=appuser --password --ss
 ```
 
 In that connection, check `SHOW SESSION STATUS LIKE 'Ssl_cipher';`.
+
+After startup run the [validation queries](mysql-compose/scripts/check_config.sql) from the Compose directory. This socket connection checks server settings. Run the TLS check above separately.
+
+```bash
+docker compose exec -T mysql mysql --defaults-extra-file=/run/db-health/client.cnf -uroot < scripts/check_config.sql
+```
 
 ## Parameter reference
 
@@ -103,7 +111,7 @@ In that connection, check `SHOW SESSION STATUS LIKE 'Ssl_cipher';`.
 | `skip_name_resolve` | Avoid DNS lookups              | `1`; use IPs in `CREATE USER` |
 | `max_connections`   | Max connections                | 100–500 as needed |
 | `local_infile`      | `LOAD DATA LOCAL INFILE`       | `0` (disable) |
-| `secure_file_priv` | Directory for server-side file import/export | Set dedicated path or `NULL` (block) |
+| `secure_file_priv` | Server-side file import and export | `NULL` |
 
 ### TLS/SSL
 
@@ -167,7 +175,7 @@ When rotating certificates, replace the source files in `ssl/` and run `docker c
 
 | File or mount | Purpose |
 |---------------|---------|
-| `../my.cnf:/etc/mysql/conf.d/my.cnf:ro` | Server configuration |
+| `../my.cnf:/run/config-source/my.cnf:ro` | Server configuration |
 | `./initdb:/docker-entrypoint-initdb.d:ro` | First-start initialization |
 | `mysql_data:/var/lib/mysql` | Persistent data |
 | `./ssl/{ca-cert.pem,server-cert.pem,server-key.pem}` | Three individual read-only file mounts under `/run/tls-source/`; private runtime copies under `/etc/mysql/ssl/` |

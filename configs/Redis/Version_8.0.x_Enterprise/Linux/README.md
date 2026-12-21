@@ -151,6 +151,18 @@ Using the Web UI for configuration is recommended.
 
 ### TLS & Encryption
 
+Limit the [REST management API](https://redis.io/docs/latest/operate/rs/networking/port-configurations/) on TCP 9443 to the management network and block plaintext management access. Replace default Cluster Manager and database proxy certificates separately using [certificate management](https://redis.io/docs/latest/operate/rs/8.0/security/certificates/updating-certificates/). For mTLS configure a trusted client CA and test with and without a valid client certificate.
+
+Review client compatibility, installed version, maintenance window and rollback plan before changes. The first two commands set cluster-wide [minimum TLS versions](https://redis.io/docs/latest/operate/rs/8.0/security/encryption/tls/tls-protocols/). Supply the correct database ID for [internode encryption](https://redis.io/docs/latest/operate/rs/8.0/security/encryption/internode-encryption/).
+
+```text
+rladmin cluster config min_control_TLS_version 1.2
+rladmin cluster config min_data_TLS_version 1.2
+rladmin tune db <database_id> data_internode_encryption enabled
+```
+
+Encrypt data, persistence and backup volumes separately, for example with host LUKS. Keep keys off those volumes. Enable [audit events](https://redis.io/docs/latest/operate/rs/8.0/security/audit-events/) as supported by build and license. Verify a test login at the log destination.
+
 [Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with Python 3.8 or later and OpenSSL 3. From `Linux/`, replace the example name with the DNS name of the database endpoint.
 
 ```bash

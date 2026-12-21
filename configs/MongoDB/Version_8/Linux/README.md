@@ -24,7 +24,7 @@ test -e .env || cp -n .env.example .env
 chmod 600 .env
 ```
 
-1. Set unique credentials in `.env`. `MONGO_USER` and `MONGO_PASSWORD` are passed as `MONGO_INITDB_ROOT_USERNAME` and `MONGO_INITDB_ROOT_PASSWORD`: this account is created in the `admin` authentication database and receives the **cluster-wide `root` role**, despite the sample name `appuser`.
+1. Set distinct passwords in `MONGO_PASSWORD` for `MONGO_ROOT_USER` (default `dbadmin` in `admin`) and `MONGO_APP_PASSWORD` for `MONGO_APP_USER` (default `appuser` in `appdb`).
 2. [Local TLS generator](../../../../docs/TLS.md#generate-local-certificates) for testing with Python 3.8 or later and OpenSSL 3. The following command generates `ssl/test-ca.pem`, `ssl/test-server1.pem`, `ssl/client.pem`.
 
    ```bash
@@ -52,16 +52,24 @@ docker compose ps
 docker compose logs --tail 100 mongodb
 ```
 
-The host port is exclusively `127.0.0.1:27017`. `bindIp: 0.0.0.0` applies inside the container. The persistent data path is `/data/db`, matching the `mongo` volume.
+The host port is exclusively `127.0.0.1:${DB_PORT:-27017}`. `bindIp: 0.0.0.0` applies inside the container. The persistent data path is `/data/db`, matching the `mongo` volume.
 
-On first startup with an empty volume, the image entrypoint creates the administration account. `MONGO_DATABASE` selects an initialization database; without writes or initialization scripts, this variable alone does not create a populated application database. Editing `.env` does not change accounts in an already initialized volume.
+A new volume gets an administrator and a `readWrite` user limited to `MONGO_DATABASE` via [10-app-user.js](mongodb-compose/initdb/10-app-user.js). The health check verifies the final server process and listening socket. Test login separately. `DB_PORT` sets the host port.
+
+**Existing volumes:** Before upgrading, verify with the current administrator that all required accounts support SCRAM-SHA-256. Legacy `MONGO_USER` remains the administrator name when `MONGO_ROOT_USER` is absent. Fill the new password field and provision the application account on the old instance through an authenticated TLS session. Editing `.env` does not update stored accounts.
+
+```javascript
+db.getSiblingDB("appdb").createUser({user:"appuser", pwd:passwordPrompt(), mechanisms:["SCRAM-SHA-256"], roles:[{role:"readWrite",db:"appdb"}]})
+```
+
+The legacy default `appuser` in `admin` retains root privileges. Switch the application to `authSource=appdb` and the new application password. In the application session, use `db.runCommand({connectionStatus:1}).authInfo.authenticatedUserRoles` to confirm only `readWrite` on `appdb`. Then rotate the old administrative password and remove it from all applications. Verify separate working maintenance access before changing administrator privileges.
 
 ## Login and verification
 
-Run on the host from `mongodb-compose/`. Adapt the username to `MONGO_USER`; the password is requested interactively:
+Run on the host from `mongodb-compose/`. Adapt the username to `MONGO_ROOT_USER`; the password is requested interactively:
 
 ```bash
-mongosh --host localhost --port 27017 --tls --tlsCAFile ssl/test-ca.pem --tlsCertificateKeyFile ssl/client.pem --username appuser --authenticationDatabase admin --password
+mongosh --host localhost --port 27017 --tls --tlsCAFile ssl/test-ca.pem --tlsCertificateKeyFile ssl/client.pem --username dbadmin --authenticationDatabase admin --password
 ```
 
 In the administrative session:
@@ -71,7 +79,7 @@ db.adminCommand({ getCmdLineOpts: 1 })
 db.runCommand({ connectionStatus: 1 })
 ```
 
-Create a separate application account with roles limited to its database. Do not use the bootstrap root account for regular application access.
+For application access use the same command with `--username appuser --authenticationDatabase appdb` and the application password.
 
 ## Configuration and logs
 
@@ -83,6 +91,7 @@ systemLog:
   destination: file
   path: /var/log/mongodb/mongod.log
   logAppend: true
+  logRotate: rename
   verbosity: 0
 
 # Storage options
@@ -96,16 +105,19 @@ net:
   maxIncomingConnections: 200
   tls:
     mode: requireTLS
+    disabledProtocols: TLS1_0,TLS1_1
     certificateKeyFile: /etc/ssl/mongodb/test-server1.pem
     CAFile: /etc/ssl/mongodb/test-ca.pem
 
 # Security options
 security:
   authorization: enabled
+  javascriptEnabled: false
 
 # Parameters
 setParameter:
   enableLocalhostAuthBypass: false
+  authenticationMechanisms: SCRAM-SHA-256
 ```
 
 `maxIncomingConnections: 200` and `verbosity: 0` are template values. The Compose command does not override logging verbosity.

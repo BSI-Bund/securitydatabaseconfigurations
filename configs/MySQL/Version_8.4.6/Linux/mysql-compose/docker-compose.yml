@@ -6,7 +6,6 @@
 services:
   mysql:
     image: mysql:${MYSQL_VERSION:-8.4.13}
-    container_name: mysql
     restart: unless-stopped
     ports:
       - "127.0.0.1:${DB_PORT:-3306}:3306" # local host access
@@ -22,7 +21,12 @@ services:
       - /run/db-health:mode=0700
       - /etc/mysql/ssl:mode=0700
     healthcheck:
-      test: ["CMD", "mysql", "--defaults-extra-file=/run/db-health/client.cnf", "-uroot", "-e", "SELECT 1;"]
+      test:
+        - CMD-SHELL
+        - >-
+          mysql --defaults-extra-file=/run/db-health/client.cnf -uroot -N -B
+          -e "SELECT @@global.require_secure_transport AND NOT @@global.local_infile"
+          | grep -qx 1
       interval: 10s
       timeout: 5s
       retries: 10
@@ -51,14 +55,13 @@ services:
           create_host_path: false
       - ./container-entrypoint.sh:/usr/local/bin/prepare-container.sh:ro
       - ./initdb:/docker-entrypoint-initdb.d:ro
-      - ../my.cnf:/etc/mysql/conf.d/my.cnf:ro
+      - ../my.cnf:/run/config-source/my.cnf:ro
 
   adminer:
     image: adminer:5.4.0
-    container_name: adminer
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${ADMINER_PORT:-8080}:8080"
     environment:
       ADMINER_DEFAULT_SERVER: mysql
     volumes:

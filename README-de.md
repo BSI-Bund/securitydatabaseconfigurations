@@ -74,3 +74,9 @@ Zugangsdaten für jedes Konto separat festlegen. Patch-Management, Schutz von Ho
 Für lokale Tests stehen [einheitliche Startskripte zur Zertifikatserzeugung](docs/TLS-de.md#lokale-zertifikate-erzeugen) mit Python 3 und OpenSSL 3 bereit. Wer einen Vorlagenordner separat kopiert, benötigt zusätzlich [generate-local-tls.py](scripts/generate-local-tls.py) im jeweiligen Skriptordner.
 
 Die separate [TLS-Anleitung](docs/TLS-de.md) beschreibt die Erstellung und Prüfung von CA-, Server- und Client-Zertifikaten mit OpenSSL. Die jeweilige DBMS-Anleitung erklärt Dateiformat, Pfade, Einbindung und Client-Verbindung. Ein erzeugtes Zertifikat allein aktiviert TLS noch nicht.
+
+## Vorlagen prüfen und Sicherheitsprobleme melden
+
+Im Repository mit Python 3, OpenSSL 3, curl und Docker Compose beispielsweise `python3 validation/compose.py postgres` ausführen. Varianten sind `mysql`, `mariadb`, `mongodb`, `postgres`, `weaviate` und `proxy`. Die Tests erstellen eigene Compose-Projekte mit temporären Zugangsdaten und löschen anschließend deren Volumes. Der [Workflow](.github/workflows/validate.yml) prüft unter Windows zusätzlich Zeilenenden, Zertifikatserzeugung und Dateirechte. Native Datenbankdienste sind dort nicht Teil des Tests.
+
+Die Prüfungen ersetzen keine Abnahme der Zielumgebung oder BSI-Zertifizierung. [Sicherheitsprobleme vertraulich melden](SECURITY.md).

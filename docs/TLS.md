@@ -28,16 +28,20 @@ Run in the listed directory after setting credentials and before first startup. 
 | Redis Enterprise | `Linux/` | `./scripts/generate-local-tls.sh --host cache.example.test` | `ssl/ca.crt`, `server.crt`, `server.key` |
 | Weaviate | `reverse-proxy-traefik/` | `./scripts/generate-local-tls.sh` | `certs/ca.crt`, `local.crt`, `local.key` |
 
+New keys use ECDSA P-384 and certificates are signed with SHA-384. Existing local CAs are reused. For a full migration from RSA create a separate CA and new certificates and update client trust. Use the manual procedure below for a passphrase-protected CA key.
+
 **Windows.** In each of the four native Windows templates work from `Windows\` with the Python launcher `py -3` and OpenSSL 3 on PATH. Restrict access to `ssl\` and the CA directory to your account using ACLs before generation. Output under `ssl\` uses the Linux filenames except for MongoDB, which uses `test-ca.pem`, `mongo-server1.pem` and `mongo-client.pem`. Copy only the required files to the configured service and client paths.
 
 ```powershell
 .\scripts\generate-local-tls.ps1
 ```
 
-**Trust and lifetime.** Each DBMS defaults to a dedicated development CA under `${XDG_DATA_HOME:-$HOME/.local/share}/db-sec-conf/<profile>-dev-ca`, normally under `%LOCALAPPDATA%\db-sec-conf\` on Windows. The profile is the lowercase DBMS name, using `redis` for Redis Enterprise. The generator creates a five-year CA once and reuses it. The local CA key is unencrypted for unattended operation. Keep it exclusively in its protected CA directory. Distribute only the public CA certificate to clients. Use your organizational PKI in production.
+**Trust and lifetime.** Each DBMS defaults to a dedicated development CA under `${XDG_DATA_HOME:-$HOME/.local/share}/db-sec-conf/<profile>-dev-ca`, normally under `%LOCALAPPDATA%\db-sec-conf\` on Windows. The profile is the lowercase DBMS name, using `redis` for Redis Enterprise. The generator creates a five-year CA once and reuses it. Without a password file, the local CA key remains unencrypted. Keep it exclusively in its protected CA directory. Distribute only the public CA certificate to clients. Use your organizational PKI in production.
+
+**Protecting the development CA.** Before first use, set `TLS_CA_PASSWORD_FILE` to a protected file with a long random password on its first line. Store it outside Git, `CA_DIR` and `SSL_DIR` (Unix `0600`, private Windows ACL). Provide the same file for issuance and renewal. Existing unencrypted CAs remain unchanged. To migrate, use new `CA_DIR` and `SSL_DIR` paths and plan the trust change for clients.
 
 - `CA_DIR` selects a private CA directory outside the Git checkout. `SSL_DIR` changes the output directory without changing Compose mounts. Relative paths refer to the working directory in the table. On Unix the CA directory requires mode `0700`, and private files get `0600`. MongoDB combines certificates and keys. Keep `client.pem` on the client.
-- Repeat `--host name` for additional DNS names or IP addresses. The four conventional database templates include the service name, `localhost` and `127.0.0.1`. For Redis and Traefik the supplied names form the entire SAN list. Traefik defaults to `weaviate.docker.localhost`. If you change it in `.env`, pass the new name explicitly with `--host`.
+- Repeat `--host name` for additional DNS names or IP addresses. The four conventional database templates include the service name, `localhost`, `127.0.0.1` and `::1`. For Redis and Traefik the supplied names form the entire SAN list. Traefik defaults to `weaviate.docker.localhost`. If you change it in `.env`, pass the new name explicitly with `--host`.
 - Issued certificates default to 365 days. Shorten this with `--days 30` or `DAYS=30`. The CA must remain valid longer. The generator verifies the chain, all server names and intended purposes before publishing files.
 - Existing files stop generation. For replacement, securely back up existing files and repeat the same command with `--renew` and all custom hostnames. The deployed CA must match the original CA. For expired CAs or previous self-signed certificates generate a fresh set in separate directories and update client trust.
 - After replacement recreate the affected containers with the same Compose variant (`up -d --force-recreate`), including both Compose files for PostgreSQL. Reload native services following their guides. Retest the connection with CA and hostname verification. Generation alone does not activate TLS.
@@ -53,8 +57,8 @@ Use a separate directory with restricted access outside the repository. Keep the
 ## 1. Create the CA
 
 ```sh
-openssl genrsa -aes256 -out ca.key 4096
-openssl req -x509 -new -key ca.key -sha256 -days 365 -out ca.crt -subj "/CN=Database Example CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -aes-256-cbc -out ca.key
+openssl req -x509 -new -key ca.key -sha384 -days 1825 -out ca.crt -subj "/CN=Database Example CA" -addext "basicConstraints=critical,CA:TRUE,pathlen:0" -addext "keyUsage=critical,keyCertSign,cRLSign"
 ```
 
 The CA passphrase is requested interactively. Output: `ca.key` and `ca.crt`.
@@ -65,15 +69,15 @@ Save the following as `server-ext.cnf`. SAN entries must cover the actual DNS na
 
 ```ini
 basicConstraints=critical,CA:FALSE
-keyUsage=critical,digitalSignature,keyEncipherment
+keyUsage=critical,digitalSignature
 extendedKeyUsage=serverAuth
-subjectAltName=DNS:db-server,DNS:localhost,IP:127.0.0.1
+subjectAltName=DNS:db-server,DNS:localhost,IP:127.0.0.1,IP:::1
 ```
 
 ```sh
-openssl genrsa -out server.key 4096
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -out server.key
 openssl req -new -key server.key -out server.csr -subj "/CN=db-server"
-openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out server.crt -days 365 -sha256 -extfile server-ext.cnf
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out server.crt -days 365 -sha384 -extfile server-ext.cnf
 ```
 
 Output: `server.key` and `server.crt`. Clients must trust the CA certificate and verify the server name they use.
@@ -86,14 +90,14 @@ Save `client-ext.cnf`:
 
 ```ini
 basicConstraints=critical,CA:FALSE
-keyUsage=critical,digitalSignature,keyEncipherment
+keyUsage=critical,digitalSignature
 extendedKeyUsage=clientAuth
 ```
 
 ```sh
-openssl genrsa -out client.key 4096
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -out client.key
 openssl req -new -key client.key -out client.csr -subj "/CN=db-client"
-openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAserial ca.srl -out client.crt -days 365 -sha256 -extfile client-ext.cnf
+openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAserial ca.srl -out client.crt -days 365 -sha384 -extfile client-ext.cnf
 ```
 
 Output: `client.key` and `client.crt`. The example CN `db-client` does not automatically create a database role. Configure certificate verification and database authentication separately.

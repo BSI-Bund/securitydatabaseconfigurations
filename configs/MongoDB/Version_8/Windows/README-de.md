@@ -33,11 +33,13 @@ Dateien aus `ssl` wie folgt zuordnen.
 |-------|--------|
 | `C:\data\test-ca.pem` | Öffentliches CA-Zertifikat |
 | `C:\data\mongo-server1.pem` | Serverschlüssel und Serverzertifikat kombiniert |
-| `C:\data\mongo-client.pem` | Clientschlüssel und Clientzertifikat kombiniert |
+| `C:\db-client\mongo-client.pem` | Clientschlüssel und Clientzertifikat kombiniert |
 
 Der private CA-Schlüssel bleibt außerhalb des Datenbankservers. Die Server-SANs müssen `localhost` beziehungsweise die verwendeten DNS-Namen abdecken. Die Vorlage benötigt auch ein Clientzertifikat; Benutzer-/Passwortauthentifizierung bleibt zusätzlich erforderlich.
 
 Die mitgelieferte Konfiguration bindet ausschließlich an `127.0.0.1` und Port **27018**. Für gewollten Remote-Zugriff Netzwerkfreigaben, TLS-Identitäten und Firewall-Regeln ausdrücklich anpassen.
+
+Das Client-PEM in einem privaten Clientverzeichnis ablegen. Die Bootstrap-Datei in einem interaktiven Terminal starten, damit `passwordPrompt()` beide Eingaben verdeckt abfragen kann.
 
 ## Administrationskonto bei einer neuen Instanz anlegen
 
@@ -72,7 +74,7 @@ Für dauerhaften Dienstbetrieb die Konfiguration beim tatsächlichen Windows-Die
 In einer zweiten PowerShell:
 
 ```powershell
-mongosh --host localhost --port 27018 --tls --tlsCAFile C:\data\test-ca.pem --tlsCertificateKeyFile C:\data\mongo-client.pem --username admin --authenticationDatabase admin --password
+mongosh --host localhost --port 27018 --tls --tlsCAFile C:\data\test-ca.pem --tlsCertificateKeyFile C:\db-client\mongo-client.pem --username admin --authenticationDatabase admin --password
 ```
 
 Das Passwort wird interaktiv abgefragt. Das Skript erzeugt den Benutzer `admin` in der Authentifizierungsdatenbank `admin` mit der clusterweit wirksamen Rolle `root`; Anwendungskonten mit begrenzten Rollen separat anlegen.
@@ -89,6 +91,7 @@ systemLog:
   destination: file
   path: "C:\\data\\log\\mongod.log"
   logAppend: true
+  logRotate: rename
   verbosity: 0
 
 # Storage options
@@ -102,16 +105,19 @@ net:
   maxIncomingConnections: 200
   tls:
     mode: requireTLS
+    disabledProtocols: TLS1_0,TLS1_1
     certificateKeyFile: "C:\\data\\mongo-server1.pem"
     CAFile: "C:\\data\\test-ca.pem"
 
 # Security options
 security:
   authorization: enabled
+  javascriptEnabled: false
 
 # Parameters
 setParameter:
   enableLocalhostAuthBypass: false
+  authenticationMechanisms: SCRAM-SHA-256
 ```
 
 Backups, Aufbewahrung und Restore-Tests sind separat einzurichten. Diese Anleitung beschreibt keine Replikation oder Hochverfügbarkeit.

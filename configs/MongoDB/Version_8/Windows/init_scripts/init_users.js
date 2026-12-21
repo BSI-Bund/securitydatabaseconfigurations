@@ -27,5 +27,5 @@ print("Repeat the new password:");
 if (!password || password !== passwordPrompt()) {
   throw new Error("Passwords must be nonempty and match.");
 }
-admin.createUser({ user: "admin", pwd: password, roles: [{ role: "root", db: "admin" }] });
+admin.createUser({ user: "admin", pwd: password, mechanisms: ["SCRAM-SHA-256"], roles: [{ role: "root", db: "admin" }] });
 print("Admin created. Stop this bootstrap server before starting the TLS configuration.");

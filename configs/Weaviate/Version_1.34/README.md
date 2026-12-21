@@ -25,14 +25,7 @@ chmod 600 .env
 
 Set unique API keys in `.env`. `WEAVIATE_API_KEYS` and `WEAVIATE_API_USERS` are associated by their order. Only identities listed in `WEAVIATE_ROOT_USERS` automatically have root permissions; assign appropriate RBAC roles to other users.
 
-The base `.env.example` already enables `text2vec-ollama` and `generative-ollama`, but this setup has no Ollama service. For a simple REST test without model integration, set in `.env`:
-
-```dotenv
-ENABLE_API_BASED_MODULES=false
-ENABLE_MODULES=
-```
-
-For model integration, configure reachable endpoints and models per collection instead. The [Traefik guide](reverse-proxy-traefik/README.md) describes a variant with an optional Ollama service.
+The template leaves `ENABLE_MODULES` empty and disables automatic module loading via [`API_BASED_MODULES_DISABLED=true`](https://docs.weaviate.io/deploy/configuration/env-vars). Allow only the required modules for [optional Ollama integration](reverse-proxy-traefik/README.md). On upgrade remove old module values from `.env`, rename the RBAC setting to `AUTHORIZATION_RBAC_ENABLED` and check `modules` in `/v1/meta` after startup. Expect no modules unless explicitly enabled.
 
 ## Startup and effective settings
 
@@ -51,7 +44,7 @@ This base variant uses HTTP. Access across untrusted networks requires appropria
 
 ## Verify the connection
 
-Compose reads `.env` for configuration; it does not automatically export those variables into the invoking shell. The commands below therefore use the concrete default port. Adjust it if `WEAVIATE_PORT` was changed. Enter one API key at the hidden Bash prompt.
+Compose reads `.env` for configuration; it does not automatically export those variables into the invoking shell. The commands below therefore use the concrete default port. Adjust it if `WEAVIATE_HTTP_PORT` was changed. Enter one API key at the hidden Bash prompt.
 
 ```bash
 curl --fail-with-body http://127.0.0.1:8080/v1/.well-known/ready
@@ -86,15 +79,15 @@ The readiness endpoint checks service readiness; it does not prove authenticatio
 | `AUTHENTICATION_APIKEY_ENABLED`             | Enable API key auth                     | `"true"` |
 | `WEAVIATE_API_KEYS`                         | API keys (comma separated)              | One unique random key per user |
 | `WEAVIATE_API_USERS`                        | Users mapped to keys (same order)       | `admin,user` |
-| `AUTHORIZATION_ENABLE_RBAC`                 | Enable RBAC                             | `"true"` |
+| `AUTHORIZATION_RBAC_ENABLED`                 | Enable RBAC                             | `"true"` |
 | `WEAVIATE_ROOT_USERS`                       | Root users (admin)                      | `admin` |
 
 **Modules (optional)**
 
 | Variable                    | Purpose                               | Recommendation |
 |-----------------------------|---------------------------------------|----------------|
-| `ENABLE_API_BASED_MODULES`  | Allow API-based modules               | `"true"` |
-| `ENABLE_MODULES`            | Modules to enable                     | `text2vec-ollama,generative-ollama` |
+| `API_BASED_MODULES_DISABLED` | Disable automatic module loading | `true` in Compose |
+| `ENABLE_MODULES`            | Modules to enable                     | Leave empty |
 
 > ℹ️ **Module note:** Model and endpoint (e.g., Ollama `http://ollama:11434`) are set **per collection in the client**, not via `.env`.
 

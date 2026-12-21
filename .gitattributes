@@ -1,2 +1,7 @@
 *.bat text eol=crlf
 *.sh text eol=lf
+*.ps1 text eol=crlf
+*.sql text eol=lf
+*.cnf text eol=lf
+*.yml text eol=lf
+*.py text eol=lf

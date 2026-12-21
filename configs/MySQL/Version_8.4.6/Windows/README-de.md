@@ -27,9 +27,11 @@
 | Binärdateien | `C:\Program Files\MySQL\MySQL Server 8.4\bin` |
 | Aktive Konfiguration, im Dienst zu prüfen | `C:\Program Files\MySQL\MySQL Server 8.4\my.ini` |
 | Initialisiertes Datenverzeichnis | `C:\ProgramData\MySQL\MySQL Server 8.4\Data` |
-| Logverzeichnis der Vorlage | `C:\Program Files\MySQL\MySQL Server 8.4\logs` |
+| Logverzeichnis der Vorlage | `C:\ProgramData\MySQL\MySQL Server 8.4\logs` |
 
 Das Datenverzeichnis muss bereits durch die Installation initialisiert sein. Das Anlegen eines leeren Ordners ersetzt keine DBMS-Initialisierung. Vorhandene Datenverzeichnisse nicht durch eine neue Initialisierung überschreiben.
+
+**Vor dem ersten Neustart** die TLS-Dateien wie unten beschrieben bereitstellen. Unter `C:/ProgramData/MySQL/MySQL Server 8.4` die Ordner `logs` und `Uploads` anlegen und Schreibrechte auf Dienstkonto und Administratoren beschränken. Bei bestehenden Installationen Binärlogs und Index vor dem Pfadwechsel sichern und ihre weitere Verfügbarkeit prüfen.
 
 1. Den tatsächlichen Windows-Dienstnamen feststellen; unten wird `MySQL` als Beispiel verwendet.
 2. Mit `sc.exe qc MySQL` prüfen, welche Konfiguration der Dienst lädt. Die mitgelieferte `my.ini` allein durch ihre Ablage im Repository wird nicht aktiv.
@@ -50,12 +52,12 @@ Dienständerungen benötigen eine PowerShell mit Administratorrechten. Ein zweit
 Die Client-Befehle können in einer normalen PowerShell ausgeführt werden; der Aufrufoperator `&` führt den in Anführungszeichen angegebenen Programmpfad aus.
 
 ```powershell
-& "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" --host=127.0.0.1 --user=root --password
+& "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" --host=127.0.0.1 --user=root --password --ssl-mode=VERIFY_IDENTITY --ssl-ca=C:/mysql/ssl/ca-cert.pem
 ```
 
 Das Passwort wird interaktiv abgefragt. Administrationskonten nur für Einrichtung und Wartung verwenden; Anwendungen erhalten eigene, eingeschränkte Konten.
 
-Unter Windows enthält dieser Ordner kein Init-Skript. Datenbank, Anwendungsnutzer und Rechte sind in einer administrativen SQL-Sitzung passend zur Anwendung einzurichten. Die Linux-Compose-Variablen erzeugen hier keine Konten.
+Für eine neue Instanz in der administrativen Sitzung [init_users.sql](init_scripts/init_users.sql) mit `SOURCE` und dem vollständigen lokalen Dateipfad laden. Die Ausgabe enthält zufällige Passwörter. Keine Mitschnitte anfertigen. Die neuen lokalen Konten `app_admin` und `app_reader` bleiben gesperrt. Vor Freigabe über die geschützte Kontenverwaltung eigene Passwörter setzen, nur benötigte Konten entsperren und die Rechte prüfen. Bestehende Konten vorher separat prüfen.
 
 ## TLS einrichten
 
@@ -65,9 +67,7 @@ Unter Windows enthält dieser Ordner kein Init-Skript. Datenbank, Anwendungsnutz
 .\scripts\generate-local-tls.ps1
 ```
 
-Die Server-TLS-Zeilen in `my.ini` sind auskommentiert. Die Vorlage erzwingt daher noch keine von dir konfigurierte TLS-Verbindung. Nach der [gemeinsamen TLS-Anleitung](../../../../docs/TLS-de.md) CA-, Serverzertifikat und Serverschlüssel erzeugen, unter den in `ssl-ca`, `ssl-cert` und `ssl-key` genannten Namen ablegen und die Serverzeilen im Abschnitt `[mysqld]` aktivieren. Client-Zertifikatsoptionen gehören in einen passenden Client-Abschnitt.
-
-Dem Dienstkonto Leserechte auf den privaten Serverschlüssel geben, danach die Transportanforderung (`require_secure_transport=ON` beziehungsweise passende Kontoregeln) setzen und den Dienst neu starten. Auf dem Client CA- und Namensprüfung aktivieren. Die genaue Prüfung hängt vom MariaDB- beziehungsweise MySQL-Client ab; `SHOW SESSION STATUS LIKE 'Ssl_cipher';` zeigt die Verschlüsselung der aktuellen Verbindung.
+Die Vorlage aktiviert `require_secure_transport=ON` und TLS 1.2/1.3. Die Pfade in `[mysqld]` müssen auf das CA-Zertifikat, Serverzertifikat und den privaten Serverschlüssel zeigen. Nur Dienstkonto und Administratoren dürfen den Schlüssel lesen. Nach dem Neustart mit CA- und Namensprüfung verbinden. `SHOW SESSION STATUS LIKE 'Ssl_cipher';` muss einen Cipher anzeigen.
 
 ## Konfiguration prüfen
 
@@ -84,7 +84,7 @@ Die nachfolgende Referenz enthält Empfehlungen. Die tatsächlich wirksamen Wert
 | `skip_name_resolve`     | DNS-Lookups vermeiden          | `1`; nutze IPs in `CREATE USER` |
 | `max_connections`       | Gleichzeitige Verbindungen     | 100–500 je nach Workload |
 | `local_infile`          | Client-Datei-Upload per SQL    | `0` (hart absichern) |
-| `secure_file_priv` | Verzeichnis für serverseitigen Dateiimport/-export | Dedizierten Ordner setzen oder `NULL` |
+| `secure_file_priv` | Serverseitiger Dateiimport und -export | `C:/ProgramData/MySQL/MySQL Server 8.4/Uploads` |
 | `lower_case_table_names`| Case-Semantik (Windows)        | `1` (Pflicht) |
 
 ### TLS/SSL
@@ -118,18 +118,17 @@ Die nachfolgende Referenz enthält Empfehlungen. Die tatsächlich wirksamen Wert
 |------------------------------|--------------------------------|------------|
 | `log_error`                  | Fehlerprotokoll                | Immer setzen |
 | `slow_query_log`             | Langsame Abfragen              | Aktiv; `long_query_time=1–2s` |
-| `slow_query_log_file`        | Pfad Slow-Query-Log            | z. B. `C:/Program Files/.../mysql-slow.log` |
+| `slow_query_log_file`        | Pfad Slow-Query-Log            | z. B. `C:/ProgramData/MySQL/MySQL Server 8.4/logs/mysql-slow.log` |
 | `long_query_time`            | Schwelle „langsam“             | 1–2 s |
 | `log_queries_not_using_indexes` | Index-Miss-Erkennung        | Aktiv in Tuning-Phasen |
 | `general_log`                | Alle Abfragen loggen           | In Prod: `0` |
-| `general_log_file`           | Pfad für General Query Log     | z.B. `C:/Program Files/MySQL/MySQL Server 8.4/logs/mysql-general.log` |
+| `general_log_file`           | Pfad für General Query Log     | z.B. `C:/ProgramData/MySQL/MySQL Server 8.4/logs/mysql-general.log` |
 
 ### Binärlog
 
 | Option                      | Empfehlung / Hinweis          |
 |-----------------------------|-------------------------------|
 | `log-bin`, `log-bin-index`  | Binärlog für PITR/Replikation |
-| `binlog_format`             | `ROW` empfohlen                |
 | `sync_binlog`               | `1` für Dauerhaftigkeit            |
 | `binlog_expire_logs_seconds`| 7–14 Tage                     |
 

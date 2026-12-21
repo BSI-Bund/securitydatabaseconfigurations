@@ -264,7 +264,7 @@ RPO is the maximum acceptable data loss; RTO is the target recovery time. Restor
 ./scripts/backup.sh
 ```
 
-Use the actual backup path for both steps below. The check needs a running PostgreSQL container. It checks both files in the bundle and reads the entire dump without running SQL.
+The check accepts both plain and binary `*` checksum markers and Windows line endings in `SHA256SUMS`. Duplicate entries are rejected. Use the actual backup path for both steps below. The check needs a running PostgreSQL container. It checks both files in the bundle and reads the entire dump without running SQL.
 
 ```bash
 ./scripts/restore.sh --check backups/appdb-YYYYMMDDTHHMMSSZ.XXXXXX
@@ -322,7 +322,7 @@ The following `up` command starts the base variant without TLS. Use the startup 
 docker compose up -d
 docker compose logs -f
 docker compose exec postgres psql -W -U app_admin -d appdb
-docker compose exec postgres psql -W -U postgres -d appdb -f /docker-entrypoint-initdb.d/check_config.sql
+docker compose exec -T postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < scripts/check_config.sql
 docker compose down
 ```
 

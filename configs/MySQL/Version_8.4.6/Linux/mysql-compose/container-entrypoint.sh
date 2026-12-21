@@ -15,6 +15,17 @@ if [ ! -d /var/lib/mysql/mysql ]; then
     esac
 fi
 
+# Docker Desktop can expose a read-only bind with mode 0777. The server
+# ignores world-writable option files. Stage a root-owned copy on each start.
+if [ ! -s /run/config-source/my.cnf ]; then
+    echo "Missing or empty database configuration." >&2
+    exit 1
+fi
+mkdir -p /etc/mysql/conf.d
+cp /run/config-source/my.cnf /etc/mysql/conf.d/my.cnf
+chown root:root /etc/mysql/conf.d/my.cnf
+chmod 0644 /etc/mysql/conf.d/my.cnf
+
 # Copy only the required TLS files to a private, in-memory directory. This
 # avoids relying on host UID/GID values for bind-mounted private keys.
 for file in ca-cert.pem server-cert.pem server-key.pem; do

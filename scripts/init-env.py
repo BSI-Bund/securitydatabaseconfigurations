@@ -14,9 +14,9 @@ def generate(template):
         if sep and (key.endswith("_PASSWORD") or key == "WEAVIATE_API_KEYS"):
             if value.strip():
                 raise SystemExit(f"Expected an empty template field for {key}")
-            users = entries["WEAVIATE_API_USERS"].split(",") if key == "WEAVIATE_API_KEYS" else [key]
+            users = entries.get("WEAVIATE_API_USERS", "").split(",") if key == "WEAVIATE_API_KEYS" else [key]
             if any(not user.strip() for user in users):
-                raise SystemExit("Empty API user")
+                raise SystemExit("Set WEAVIATE_API_USERS to a nonempty comma-separated list")
             line = key + "=" + ",".join(secrets.token_hex(32) for _ in users)
             count += len(users)
         output.append(line)
@@ -26,7 +26,12 @@ def generate(template):
 
 
 if __name__ == "__main__":
-    content = generate(Path(".env.example").read_text(encoding="utf-8"))
+    try:
+        content = generate(Path(".env.example").read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise SystemExit(f"Cannot read .env.example in {Path.cwd()}: {exc}") from None
+    if os.name == "nt":
+        print("Restrict Windows ACLs on the directory and .env to the operating account.")
     try:
         with open(".env", "x", encoding="utf-8",
                   opener=lambda path, flags: os.open(path, flags, 0o600)) as stream:

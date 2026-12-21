@@ -27,9 +27,11 @@
 | Binärdateien | `C:\Program Files\MariaDB 11.8\bin` |
 | Aktive Konfiguration, im Dienst zu prüfen | `C:\Program Files\MariaDB 11.8\data\my.ini` |
 | Initialisiertes Datenverzeichnis | `C:\Program Files\MariaDB 11.8\data` |
-| Logverzeichnis der Vorlage | `C:\Program Files\MariaDB 11.8\data\mysql` |
+| Logverzeichnis der Vorlage | `C:\ProgramData\MariaDB\11.8\logs` |
 
 Das Datenverzeichnis muss bereits durch die Installation initialisiert sein. Das Anlegen eines leeren Ordners ersetzt keine DBMS-Initialisierung. Vorhandene Datenverzeichnisse nicht durch eine neue Initialisierung überschreiben.
+
+**Vor dem ersten Neustart** die TLS-Dateien wie unten beschrieben bereitstellen. Unter `C:/ProgramData/MariaDB/11.8` die Ordner `logs` und `Uploads` anlegen und Schreibrechte auf Dienstkonto und Administratoren beschränken. Bei bestehenden Installationen Binärlogs und Index vor dem Pfadwechsel sichern und ihre weitere Verfügbarkeit prüfen.
 
 1. Den tatsächlichen Windows-Dienstnamen feststellen; unten wird `MariaDB` als Beispiel verwendet.
 2. Mit `sc.exe qc MariaDB` prüfen, welche Konfiguration der Dienst lädt. Die mitgelieferte `my.ini` allein durch ihre Ablage im Repository wird nicht aktiv.
@@ -50,7 +52,7 @@ Dienständerungen benötigen eine PowerShell mit Administratorrechten. Ein zweit
 Die Client-Befehle können in einer normalen PowerShell ausgeführt werden; der Aufrufoperator `&` führt den in Anführungszeichen angegebenen Programmpfad aus.
 
 ```powershell
-& "C:\Program Files\MariaDB 11.8\bin\mariadb.exe" --host=127.0.0.1 --user=root --password
+& "C:\Program Files\MariaDB 11.8\bin\mariadb.exe" --host=127.0.0.1 --user=root --password --ssl --ssl-verify-server-cert --ssl-ca=C:/mariadb/ssl/ca-cert.pem
 ```
 
 Das Passwort wird interaktiv abgefragt. Administrationskonten nur für Einrichtung und Wartung verwenden; Anwendungen erhalten eigene, eingeschränkte Konten.
@@ -59,12 +61,14 @@ Für die Beispielkonten zunächst die erlaubten Hosts in [`init_scripts/init_use
 
 Alternativ `init_scripts\init_mariadb.bat` aufrufen. Das Skript führt ausschließlich die daneben liegende `init_users.sql` über den Client gegen den laufenden Dienst aus; es startet oder beendet keine Server. Das Administrationspasswort wird interaktiv abgefragt. Bei abweichender Installation `MARIADB_BIN`, `MARIADB_HOST`, `MARIADB_PORT` und `MARIADB_ADMIN` setzen. Fehlende Dateien und SQL-/Verbindungsfehler führen zu einem Exitcode ungleich null.
 
-Neue Konten sind auf `localhost` beschränkt und gesperrt. In der geschützten Kontenverwaltung zuerst für jedes Konto ein eigenes Passwort festlegen. Erst danach entsperren. Bei geändertem Host alle Kontonamen entsprechend anpassen. Vorhandene Konten und frühere Freigaben für `%` separat prüfen.
+Neue Konten sind auf `127.0.0.1` beschränkt und gesperrt. In der geschützten Kontenverwaltung zuerst für jedes Konto ein eigenes Passwort festlegen. Erst danach entsperren. Bei geändertem Host alle Kontonamen entsprechend anpassen. Vorhandene Konten und frühere Freigaben für `%` separat prüfen.
 
 ```sql
-ALTER USER 'app_admin'@'localhost' ACCOUNT UNLOCK;
-ALTER USER 'app_reader'@'localhost' ACCOUNT UNLOCK;
+ALTER USER 'app_admin'@'127.0.0.1' ACCOUNT UNLOCK;
+ALTER USER 'app_reader'@'127.0.0.1' ACCOUNT UNLOCK;
 ```
+
+Das Skript verwendet `MARIADB_CA` für die CA-Prüfung. Bei neuen Konten verhindert der ungültige Authentifizierungswert auch nach versehentlichem Entsperren eine Passwortanmeldung. Bestehende Konten werden nicht automatisch korrigiert. Konten aus älteren Vorlagen vor dem Entsperren einzeln prüfen.
 
 ## TLS einrichten
 
@@ -74,9 +78,7 @@ ALTER USER 'app_reader'@'localhost' ACCOUNT UNLOCK;
 .\scripts\generate-local-tls.ps1
 ```
 
-Die Server-TLS-Zeilen in `my.ini` sind auskommentiert. Die Vorlage erzwingt daher noch keine von dir konfigurierte TLS-Verbindung. Nach der [gemeinsamen TLS-Anleitung](../../../../docs/TLS-de.md) CA-, Serverzertifikat und Serverschlüssel erzeugen, unter den in `ssl-ca`, `ssl-cert` und `ssl-key` genannten Namen ablegen und die Serverzeilen im Abschnitt `[mysqld]` aktivieren. Client-Zertifikatsoptionen gehören in einen passenden Client-Abschnitt.
-
-Dem Dienstkonto Leserechte auf den privaten Serverschlüssel geben, danach die Transportanforderung (`require_secure_transport=ON` beziehungsweise passende Kontoregeln) setzen und den Dienst neu starten. Auf dem Client CA- und Namensprüfung aktivieren. Die genaue Prüfung hängt vom MariaDB- beziehungsweise MySQL-Client ab; `SHOW SESSION STATUS LIKE 'Ssl_cipher';` zeigt die Verschlüsselung der aktuellen Verbindung.
+Die Vorlage aktiviert `require_secure_transport=ON` und TLS 1.2/1.3. Die Pfade in `[mysqld]` müssen auf das CA-Zertifikat, Serverzertifikat und den privaten Serverschlüssel zeigen. Nur Dienstkonto und Administratoren dürfen den Schlüssel lesen. Nach dem Neustart mit CA- und Namensprüfung verbinden. `SHOW SESSION STATUS LIKE 'Ssl_cipher';` muss einen Cipher anzeigen.
 
 ## Konfiguration prüfen
 
@@ -93,7 +95,7 @@ Die nachfolgende Referenz enthält Empfehlungen. Die tatsächlich wirksamen Wert
 | `skip_name_resolve` | DNS-Lookups vermeiden        | `1` |
 | `max_connections`   | Maximale Clients             | 100–500 je nach Workload |
 | `local_infile`      | `LOAD DATA LOCAL INFILE`     | `0` (deaktiviert) |
-| `secure_file_priv` | Verzeichnis für serverseitigen Dateiimport/-export | Dediziertes Verzeichnis festlegen; in der Vorlage auskommentiert |
+| `secure_file_priv` | Serverseitiger Dateiimport und -export | `C:/ProgramData/MariaDB/11.8/Uploads` |
 | `symbolic-links`    | Symlinks in Tabellen         | `0` (deaktiviert) |
 
 ### TLS/SSL
@@ -104,7 +106,7 @@ Die nachfolgende Referenz enthält Empfehlungen. Die tatsächlich wirksamen Wert
 | `ssl-cert`| Server-Zertifikat  | `C:/mariadb/ssl/server-cert.pem` |
 | `ssl-key` | Server-Schlüssel   | `C:/mariadb/ssl/server-key.pem` |
 
-> TLS-Zwang per SQL: `ALTER USER 'app_admin'@'localhost' REQUIRE SSL;`
+> TLS-Zwang per SQL: `ALTER USER 'app_admin'@'127.0.0.1' REQUIRE SSL;`
 
 ### Speicher & Performance
 
@@ -133,11 +135,11 @@ Die nachfolgende Referenz enthält Empfehlungen. Die tatsächlich wirksamen Wert
 |------------------------------|-------------------------------|------------|
 | `log_error`                  | Fehlerlog                     | Setzen |
 | `slow_query_log`             | Langsame Abfragen             | Aktivieren |
-| `slow_query_log_file`        | Datei für langsame Abfragen   | z. B. `C:/Program Files/.../mysql-slow.log` |
+| `slow_query_log_file`        | Datei für langsame Abfragen   | z. B. `C:/ProgramData/MariaDB/11.8/logs/mysql-slow.log` |
 | `long_query_time`            | Schwelle „langsam“            | 1–2 s |
 | `log_queries_not_using_indexes` | Ineffiziente Abfragen      | Aktivieren (bewusst) |
 | `general_log`                | Alle Anfragen (Debug)         | `0` in Prod |
-| `general_log_file`           | Pfad für General Query Log    | z.B. `C:/Program Files/MariaDB 11.8/data/mysql/mysql-general.log` |
+| `general_log_file`           | Pfad für General Query Log    | z.B. `C:/ProgramData/MariaDB/11.8/logs/mysql-general.log` |
 
 ### Binärlog
 
@@ -152,7 +154,7 @@ Die nachfolgende Referenz enthält Empfehlungen. Die tatsächlich wirksamen Wert
 
 ### mariadb-dump
 
-Das Werkzeug heißt [`mariadb-dump`](https://mariadb.com/docs/server/clients-and-utilities/backup-restore-and-import-clients/mariadb-dump); die vorhandene Optionsgruppe `[mysqldump]` wird weiterhin gelesen. Der frühere Programmname `mysqldump` ist im offiziellen MariaDB-Docker-Image seit Version 11.0 nicht mehr enthalten.
+Das Werkzeug heißt [`mariadb-dump`](https://mariadb.com/docs/server/clients-and-utilities/backup-restore-and-import-clients/mariadb-dump); die vorhandene Optionsgruppe `[mysqldump]` wird weiterhin gelesen.
 
 | Option            | Bedeutung                   | Empfehlung |
 |-------------------|-----------------------------|------------|

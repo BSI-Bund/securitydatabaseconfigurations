@@ -16,7 +16,7 @@ skip_name_resolve   = 1                       # No DNS lookups → faster & safe
 max_connections     = 200                     # Max concurrent connections
 local_infile        = 0                       # Disable insecure LOAD DATA LOCAL
 symbolic-links      = 0                       # Prevent symlink abuse
-#secure_file_priv    = /var/lib/mysql-files   # Restrict import/export to this path
+secure_file_priv = /var/lib/mysql-files
 
 ### Storage & performance ###
 innodb_buffer_pool_size        = 4G           # Mostly InnoDB: 60-70% of available DB memory; see README
@@ -50,6 +50,8 @@ expire_logs_days = 7                          # Delete binlogs after 7 days
 ssl-ca   = /etc/mysql/ssl/ca-cert.pem
 ssl-cert = /etc/mysql/ssl/server-cert.pem
 ssl-key  = /etc/mysql/ssl/server-key.pem
+tls_version = TLSv1.2,TLSv1.3
+ssl_cipher = ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-AES128-GCM-SHA256
 require_secure_transport = ON     # Requires TLS for TCP; local Unix socket connections remain allowed
 
 

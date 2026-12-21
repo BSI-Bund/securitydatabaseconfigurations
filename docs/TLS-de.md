@@ -28,16 +28,20 @@ Im angegebenen Verzeichnis nach Einrichtung der Zugangsdaten und vor dem ersten 
 | Redis Enterprise | `Linux/` | `./scripts/generate-local-tls.sh --host cache.example.test` | `ssl/ca.crt`, `server.crt`, `server.key` |
 | Weaviate | `reverse-proxy-traefik/` | `./scripts/generate-local-tls.sh` | `certs/ca.crt`, `local.crt`, `local.key` |
 
+Neue Schlüssel verwenden ECDSA mit P-384. Zertifikate werden mit SHA-384 signiert. Vorhandene lokale CAs werden weiterverwendet. Für einen vollständigen Wechsel von RSA eine separate CA und einen neuen Zertifikatssatz erzeugen und das Vertrauen der Clients aktualisieren. Für passwortgeschützte CA-Schlüssel den manuellen Ablauf unten verwenden.
+
 **Windows.** In den vier nativen Windows-Vorlagen im jeweiligen Ordner `Windows\` mit dem Python-Launcher `py -3` und OpenSSL 3 im Suchpfad arbeiten. Vor der Erzeugung den Zugriff auf `ssl\` und das CA-Verzeichnis per ACL auf das eigene Konto beschränken. Die Ausgabe unter `ssl\` folgt den Linux-Dateinamen, für MongoDB gelten `test-ca.pem`, `mongo-server1.pem` und `mongo-client.pem`. Nur benötigte Dateien an die konfigurierten Dienst- und Clientpfade kopieren.
 
 ```powershell
 .\scripts\generate-local-tls.ps1
 ```
 
-**Vertrauen und Laufzeit.** Jedes DBMS nutzt standardmäßig eine eigene Entwicklungs-CA unter `${XDG_DATA_HOME:-$HOME/.local/share}/db-sec-conf/<profil>-dev-ca`, unter Windows standardmäßig unter `%LOCALAPPDATA%\db-sec-conf\`. Der Profilname ist der kleingeschriebene DBMS-Name, für Redis Enterprise `redis`. Der Generator legt die CA einmalig für fünf Jahre an und verwendet sie erneut. Der lokale CA-Schlüssel ist für den automatischen Aufruf unverschlüsselt. Ihn ausschließlich im geschützten CA-Verzeichnis belassen. Nur das öffentliche CA-Zertifikat an Clients verteilen. Für den Produktivbetrieb die eigene PKI einsetzen.
+**Vertrauen und Laufzeit.** Jedes DBMS nutzt standardmäßig eine eigene Entwicklungs-CA unter `${XDG_DATA_HOME:-$HOME/.local/share}/db-sec-conf/<profil>-dev-ca`, unter Windows standardmäßig unter `%LOCALAPPDATA%\db-sec-conf\`. Der Profilname ist der kleingeschriebene DBMS-Name, für Redis Enterprise `redis`. Der Generator legt die CA einmalig für fünf Jahre an und verwendet sie erneut. Ohne Passwortdatei bleibt der lokale CA-Schlüssel unverschlüsselt. Ihn ausschließlich im geschützten CA-Verzeichnis belassen. Nur das öffentliche CA-Zertifikat an Clients verteilen. Für den Produktivbetrieb die eigene PKI einsetzen.
+
+**Passwortschutz der Entwicklungs-CA.** Vor dem ersten Aufruf `TLS_CA_PASSWORD_FILE` auf eine geschützte Datei mit einem langen zufälligen Passwort in der ersten Zeile setzen. Die Datei außerhalb von Git, `CA_DIR` und `SSL_DIR` verwahren (Unix `0600`, Windows private ACL). Bei jeder Ausstellung und Erneuerung denselben Zugriff bereitstellen. Eine bestehende unverschlüsselte CA bleibt unverändert. Für die Umstellung ein neues `CA_DIR` und `SSL_DIR` verwenden und den Vertrauenswechsel bei den Clients planen.
 
 - `CA_DIR` wählt ein eigenes privates CA-Verzeichnis außerhalb des Git-Checkouts. `SSL_DIR` ändert den Ausgabeordner, nicht die Compose-Mounts. Relative Pfade beziehen sich auf das Arbeitsverzeichnis der Tabelle. Unter Unix benötigt das CA-Verzeichnis Modus `0700`, private Dateien erhalten `0600`. MongoDB kombiniert Zertifikat und Schlüssel. `client.pem` bleibt beim Client.
-- `--host name` lässt sich für weitere DNS-Namen oder IP-Adressen wiederholen. Die vier klassischen Datenbankvorlagen enthalten Dienstname, `localhost` und `127.0.0.1`. Für Redis und Traefik bilden die angegebenen Namen die vollständige SAN-Liste. Bei Traefik ist die Vorgabe `weaviate.docker.localhost`. Bei Änderung in `.env` den neuen Namen ausdrücklich mit `--host` angeben.
+- `--host name` lässt sich für weitere DNS-Namen oder IP-Adressen wiederholen. Die vier klassischen Datenbankvorlagen enthalten Dienstname, `localhost`, `127.0.0.1` und `::1`. Für Redis und Traefik bilden die angegebenen Namen die vollständige SAN-Liste. Bei Traefik ist die Vorgabe `weaviate.docker.localhost`. Bei Änderung in `.env` den neuen Namen ausdrücklich mit `--host` angeben.
 - Standardmäßig gelten die ausgestellten Zertifikate 365 Tage. `--days 30` oder `DAYS=30` verkürzt die Laufzeit. Die CA muss länger gültig sein. Der Generator prüft die Kette, alle Servernamen und die Verwendungszwecke vor der Ausgabe.
 - Vorhandene Dateien stoppen die Erzeugung. Für einen Austausch die bisherigen Dateien geschützt sichern und denselben Aufruf mit `--renew` sowie allen eigenen Hostnamen wiederholen. Die bereitgestellte CA muss zur ursprünglichen CA passen. Bei abgelaufener CA oder früheren selbstsignierten Zertifikaten einen neuen Satz in getrennten Verzeichnissen erzeugen und das Vertrauen der Clients aktualisieren.
 - Nach dem Austausch betroffene Container mit derselben Compose-Variante neu erstellen (`up -d --force-recreate`), bei PostgreSQL beide Compose-Dateien angeben. Native Dienste entsprechend ihrer Anleitung neu laden. Die Verbindung mit CA- und Namensprüfung erneut testen. Die Erzeugung allein aktiviert TLS nicht.
@@ -53,8 +57,8 @@ Ein separates, zugriffsgeschütztes Arbeitsverzeichnis außerhalb des Repository
 ## 1. CA erstellen
 
 ```sh
-openssl genrsa -aes256 -out ca.key 4096
-openssl req -x509 -new -key ca.key -sha256 -days 365 -out ca.crt -subj "/CN=Database Example CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -aes-256-cbc -out ca.key
+openssl req -x509 -new -key ca.key -sha384 -days 1825 -out ca.crt -subj "/CN=Database Example CA" -addext "basicConstraints=critical,CA:TRUE,pathlen:0" -addext "keyUsage=critical,keyCertSign,cRLSign"
 ```
 
 Die Passphrase der CA wird interaktiv abgefragt. Ergebnis: `ca.key` und `ca.crt`.
@@ -65,15 +69,15 @@ Die Datei `server-ext.cnf` mit folgendem Inhalt speichern. Die SAN-Einträge mü
 
 ```ini
 basicConstraints=critical,CA:FALSE
-keyUsage=critical,digitalSignature,keyEncipherment
+keyUsage=critical,digitalSignature
 extendedKeyUsage=serverAuth
-subjectAltName=DNS:db-server,DNS:localhost,IP:127.0.0.1
+subjectAltName=DNS:db-server,DNS:localhost,IP:127.0.0.1,IP:::1
 ```
 
 ```sh
-openssl genrsa -out server.key 4096
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -out server.key
 openssl req -new -key server.key -out server.csr -subj "/CN=db-server"
-openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out server.crt -days 365 -sha256 -extfile server-ext.cnf
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out server.crt -days 365 -sha384 -extfile server-ext.cnf
 ```
 
 Ergebnis: `server.key` und `server.crt`. Der Client muss dem CA-Zertifikat vertrauen und den verwendeten Servernamen prüfen.
@@ -86,14 +90,14 @@ Die Datei `client-ext.cnf` speichern:
 
 ```ini
 basicConstraints=critical,CA:FALSE
-keyUsage=critical,digitalSignature,keyEncipherment
+keyUsage=critical,digitalSignature
 extendedKeyUsage=clientAuth
 ```
 
 ```sh
-openssl genrsa -out client.key 4096
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:secp384r1 -out client.key
 openssl req -new -key client.key -out client.csr -subj "/CN=db-client"
-openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAserial ca.srl -out client.crt -days 365 -sha256 -extfile client-ext.cnf
+openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAserial ca.srl -out client.crt -days 365 -sha384 -extfile client-ext.cnf
 ```
 
 Ergebnis: `client.key` und `client.crt`. Der Beispiel-CN `db-client` ist keine automatisch angelegte Datenbankrolle. Zertifikatsprüfung und Datenbankanmeldung sind getrennt zu konfigurieren.

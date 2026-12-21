@@ -19,7 +19,7 @@ Der Generator behält die übrigen Vorlagenwerte bei und erzeugt pro Passwort od
 |---|---|
 | MariaDB | `MARIADB_ROOT_PASSWORD` für Wartung, `MARIADB_PASSWORD` für `MARIADB_USER` |
 | MySQL | `MYSQL_ROOT_PASSWORD` für Wartung, `MYSQL_PASSWORD` für `MYSQL_USER`. Beim Bootstrap im Root-Passwort keine doppelten Anführungszeichen, Backslashes oder Zeilenumbrüche verwenden. |
-| MongoDB | `MONGO_PASSWORD` für `MONGO_USER`. Trotz des Vorlagenamens `appuser` ist dies das Root-Konto in `admin`. Ein eingeschränktes Anwendungskonto separat anlegen. |
+| MongoDB | `MONGO_PASSWORD` für `MONGO_ROOT_USER` in `admin`, `MONGO_APP_PASSWORD` für `MONGO_APP_USER` in `MONGO_DATABASE` |
 | PostgreSQL | `POSTGRES_PASSWORD` für Wartung, `POSTGRES_APP_ADMIN_PASSWORD` für Schreibzugriff, `POSTGRES_APP_READER_PASSWORD` für Lesezugriff |
 | Weaviate | `WEAVIATE_API_KEYS` in derselben Reihenfolge wie `WEAVIATE_API_USERS`. Basis standardmäßig zwei Keys, Proxy einer. Clients erhalten genau einen Key. |
 | Redis Enterprise | Cluster-Administration, ACL-Nutzer und Speicherzugang in der Verwaltung getrennt einrichten. Keine Compose-Datei. |
@@ -30,7 +30,7 @@ Compose lehnt fehlende und leere Pflichtwerte ab. Ein gesetzter Shell-Wert kann 
 
 1. Verbraucher, Hintergrundjobs und Healthchecks erfassen. Einen zweiten funktionierenden Verwaltungszugang prüfen. Bei Verdacht auf Offenlegung betroffene Zugänge sofort sperren und aktive Sitzungen prüfen.
 2. Neue Zugangsdaten im Secret-Manager erzeugen. Falls unterbrechungsfreier Wechsel nötig ist, ein zweites Konto mit denselben minimalen Rechten vorbereiten. Bei nur einem Passwort pro Konto ein Wartungsfenster planen.
-3. Änderung im Zielsystem anwenden. Bei MariaDB und MySQL das genaue Paar aus Nutzer und Host prüfen und das Passwort über die geschützte Kontenverwaltung ändern. Bei PostgreSQL interaktiv in psql etwa `\password app_reader` verwenden. Bei MongoDB in der richtigen Authentifizierungsdatenbank über TLS etwa `db.changeUserPassword("appuser", passwordPrompt())` verwenden. Bei Redis Enterprise ACL-Zuordnung und Datenbankzugang getrennt vom Clusterzugang aktualisieren.
+3. Änderung im Zielsystem anwenden. Bei MariaDB und MySQL das genaue Paar aus Nutzer und Host prüfen und das Passwort über die geschützte Kontenverwaltung ändern. Bei PostgreSQL interaktiv in psql etwa `\password app_reader` verwenden. Bei MongoDB in der richtigen Authentifizierungsdatenbank über TLS etwa `db.getSiblingDB("appdb").changeUserPassword("appuser", passwordPrompt())` verwenden. Bei Redis Enterprise ACL-Zuordnung und Datenbankzugang getrennt vom Clusterzugang aktualisieren.
 4. Konfiguration, Clients und Jobs aktualisieren. Bei Weaviate zugehörige Keys, Nutzer und Root-Liste gemeinsam prüfen. Container mit derselben Compose-Variante neu erstellen, bei PostgreSQL TLS die TLS-Datei wieder einbinden. Änderungen an `.env` allein ändern keine bereits initialisierten SQL- oder MongoDB-Konten. Niemals zur Rotation Volumes löschen.
 5. Mit frischen Sitzungen erlaubte und verbotene Aktionen prüfen. Alte Zugangsdaten entziehen und deren Ablehnung testen. Bei Fehlern den unabhängigen Verwaltungszugang für einen neuen Wechsel nutzen. Datum, verantwortliche Person und Ergebnis ohne Secrets dokumentieren.
 
@@ -145,3 +145,10 @@ Nach jeder wesentlichen Änderung und regelmäßig nach Betriebsplan eine Wieder
 | Wiederanlauf | Testziel, Beginn, Ende, erreichter Datenstand, Abweichung von RPO und RTO |
 | Funktion | Soll/Ist je Stichprobe, Anmeldung, TLS, erlaubte und verweigerte Aktionen |
 | Freigabe | Verantwortliche Person, Ergebnis, offene Maßnahmen, Termin des nächsten Tests |
+
+## Audit, Protokolle und Verschlüsselung
+
+- Vor dem Betrieb festlegen, wer Anmeldungen, fehlgeschlagene Zugriffe und Rechteänderungen prüft. Mit Testkonten prüfen, welche Ereignisse ankommen. Protokolle können SQL und personenbezogene Daten enthalten. Zugriff einschränken, manipulationsgeschützt ablegen und nach Ablauf der Aufbewahrungsfrist löschen.
+- Das [MariaDB-Audit-Plugin](https://mariadb.com/docs/server/reference/plugins/mariadb-audit-plugin) ist optional. Vor Aktivierung die unterstützten Ereignisfilter und das Logziel testen. [MySQL Enterprise Audit](https://dev.mysql.com/doc/refman/8.4/en/audit-log.html) und [MongoDB Enterprise Auditing](https://www.mongodb.com/docs/manual/core/auditing/) sind in den Community-Vorlagen nicht enthalten. Bei Auditpflicht die benötigte Abdeckung vorab nachweisen. Fehler- und Slow-Query-Logs allein decken sie nicht ab.
+- Für MongoDB mit `logRotate: rename` die [Rotation](https://www.mongodb.com/docs/manual/tutorial/rotate-log-files/) per authentifiziertem Wartungsjob mit `db.adminCommand({logRotate: 1})` auslösen. Dateiumbenennung und neue Einträge prüfen. Für alle Dienste Speicherplatz überwachen und alte Dateien kontrolliert entfernen. Binärlogs nur unter Berücksichtigung von Replikation und Wiederherstellung bereinigen.
+- Daten-, Log- und Backup-Speicher separat verschlüsseln, etwa mit verschlüsselten Host-Volumes. Die MongoDB-Community-Vorlage richtet keine Verschlüsselung der Speicher-Engine ein. Schlüssel außerhalb der gesicherten Daten verwalten und ihre Wiederherstellung mitprüfen.

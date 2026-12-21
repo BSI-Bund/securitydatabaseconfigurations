@@ -41,14 +41,16 @@ def identity(host):
         return "DNS", host
 
 
-def prepare_ca(directory, profile, days):
+def prepare_ca(directory, profile, days, password_file):
     key, cert = directory / "ca.key", directory / "ca.crt"
     if key.is_symlink() or cert.is_symlink():
         raise ValueError("CA files must not be symbolic links")
+    passin = ["-passin", "file:" + str(password_file)] if password_file else []
     if not key.exists() and not cert.exists():
+        protection = ["-passout", "file:" + str(password_file)] if password_file else ["-noenc"]
         with tempfile.TemporaryDirectory(dir=directory) as tmp:
             work = Path(tmp)
-            openssl("req", "-x509", "-newkey", "rsa:4096", "-sha256", "-noenc",
+            openssl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:secp384r1", "-sha384", *protection,
                     "-days", "1825", "-subj", f"/CN=Local {profile} Dev CA",
                     "-keyout", work / "ca.key", "-out", work / "ca.crt",
                     "-addext", "basicConstraints=critical,CA:TRUE,pathlen:0",
@@ -59,31 +61,36 @@ def prepare_ca(directory, profile, days):
         raise ValueError("CA_DIR must contain both ca.key and ca.crt, or neither")
     if os.name != "nt" and key.stat().st_mode & 0o077:
         raise ValueError("Restrict ca.key to its owner (chmod 600)")
-    if openssl("pkey", "-in", key, "-pubout") != openssl("x509", "-in", cert, "-pubkey", "-noout"):
+    encrypted = b"ENCRYPTED" in key.read_bytes().split(b"\n", 2)[0]
+    if encrypted and not password_file:
+        raise ValueError("This CA requires TLS_CA_PASSWORD_FILE")
+    if password_file and not encrypted:
+        raise ValueError("Existing CA is unencrypted. Use a new CA_DIR for a protected CA.")
+    if openssl("pkey", "-in", key, *passin, "-pubout") != openssl("x509", "-in", cert, "-pubkey", "-noout"):
         raise ValueError("CA certificate and key do not match")
     try:
         openssl("x509", "-in", cert, "-noout", "-checkend", str(days * 86400))
     except ValueError:
         raise ValueError("CA expires too soon. Shorten DAYS or provision a new CA.") from None
-    return key, cert
+    return key, cert, passin
 
 
 def issue(work, ca, days, names):
     role = "server" if names else "client"
     key, csr, crt = (work / f"{role}.{ext}" for ext in ("key", "csr", "crt"))
     cn = names[0][1] if names and len(names[0][1]) <= 64 else f"local-{role}"
-    openssl("req", "-newkey", "rsa:4096", "-noenc", "-subj", f"/CN={cn}",
+    openssl("req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:secp384r1", "-noenc", "-subj", f"/CN={cn}",
             "-keyout", key, "-out", csr)
     extensions = work / f"{role}.cnf"
-    usage = "digitalSignature,keyEncipherment" if names else "digitalSignature"
+    usage = "digitalSignature"
     content = ("basicConstraints=critical,CA:FALSE\n"
                f"keyUsage=critical,{usage}\nextendedKeyUsage={role}Auth\n")
     if names:
         content += "subjectAltName=" + ",".join(f"{kind}:{name}" for kind, name in names) + "\n"
     extensions.write_text(content, encoding="ascii")
-    openssl("x509", "-req", "-in", csr, "-CA", ca[1], "-CAkey", ca[0],
+    openssl("x509", "-req", "-in", csr, "-CA", ca[1], "-CAkey", ca[0], *ca[2],
             "-set_serial", "0x" + secrets.token_hex(16), "-days", str(days),
-            "-sha256", "-extfile", extensions, "-out", crt)
+            "-sha384", "-extfile", extensions, "-out", crt)
     check = ["verify", "-CAfile", ca[1], "-purpose", "ssl" + role]
     if not names:
         openssl(*check, crt)
@@ -106,7 +113,7 @@ def generate(args):
         if not hosts:
             hosts.append(os.environ.get("WEAVIATE_DOMAIN", "weaviate.docker.localhost"))
     elif profile != "redis":
-        hosts = ["postgres" if profile == "postgresql" else profile, "localhost", "127.0.0.1"] + hosts
+        hosts = ["postgres" if profile == "postgresql" else profile, "localhost", "127.0.0.1", "::1"] + hosts
     names = [identity(host) for host in dict.fromkeys(hosts)]
     output = Path(os.environ.get("SSL_DIR", "certs" if profile == "weaviate" else "ssl"))
     data = Path(os.environ.get("XDG_DATA_HOME") or os.environ.get("LOCALAPPDATA")
@@ -119,6 +126,20 @@ def generate(args):
         raise ValueError("CA_DIR must be outside SSL_DIR and both directories must be separate")
     if any((p / ".git").exists() for p in (ca_dir, *ca_dir.parents)):
         raise ValueError("Keep CA_DIR outside the Git checkout")
+    password_file = None
+    if "TLS_CA_PASSWORD_FILE" in os.environ:
+        password_file = Path(os.environ["TLS_CA_PASSWORD_FILE"])
+        if password_file.is_symlink() or not password_file.is_file():
+            raise ValueError("Provide a regular CA password file")
+        password_file = password_file.resolve()
+        if output in password_file.parents or ca_dir in password_file.parents or any(
+                (p / ".git").exists() for p in password_file.parents):
+            raise ValueError("Keep the password file outside Git, SSL_DIR and CA_DIR")
+        if os.name != "nt" and password_file.stat().st_mode & 0o077:
+            raise ValueError("Restrict the password file to its owner (chmod 600)")
+        with password_file.open("rb") as password:
+            if not password.readline(1024).strip():
+                raise ValueError("The CA password must not be empty")
     targets = [output / name for name in filenames]
     for path in targets:
         if path.is_symlink() or (path.exists() and (not args.renew or not path.is_file())):
@@ -139,7 +160,7 @@ def generate(args):
     except FileExistsError:
         raise ValueError(f"CA is locked. Check for an active generator before removing {lock}") from None
     try:
-        ca = prepare_ca(ca_dir, profile, args.days)
+        ca = prepare_ca(ca_dir, profile, args.days, password_file)
         with tempfile.TemporaryDirectory(dir=ca_dir) as tmp:
             server_key, server_cert = issue(Path(tmp), ca, args.days, names)
             files = [(ca[1].read_bytes(), 0o644)]

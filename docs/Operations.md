@@ -19,7 +19,7 @@ The generator preserves other template settings and produces 32 random bytes enc
 |---|---|
 | MariaDB | `MARIADB_ROOT_PASSWORD` for maintenance, `MARIADB_PASSWORD` for `MARIADB_USER` |
 | MySQL | `MYSQL_ROOT_PASSWORD` for maintenance, `MYSQL_PASSWORD` for `MYSQL_USER`. Avoid double quotes, backslashes and line breaks in the bootstrap root password. |
-| MongoDB | `MONGO_PASSWORD` for `MONGO_USER`. Despite the template name `appuser`, this is the root account in `admin`. Create a separate restricted application user. |
+| MongoDB | `MONGO_PASSWORD` for `MONGO_ROOT_USER` in `admin`, `MONGO_APP_PASSWORD` for `MONGO_APP_USER` in `MONGO_DATABASE` |
 | PostgreSQL | `POSTGRES_PASSWORD` for maintenance, `POSTGRES_APP_ADMIN_PASSWORD` for writes, `POSTGRES_APP_READER_PASSWORD` for reads |
 | Weaviate | `WEAVIATE_API_KEYS` in the same order as `WEAVIATE_API_USERS`. Two keys for the base and one for the proxy by default. Give each client exactly one key. |
 | Redis Enterprise | Configure cluster administrators, ACL users and storage credentials separately in the management interface. No Compose file. |
@@ -30,7 +30,7 @@ Compose rejects missing or empty required values. An exported shell value can ov
 
 1. Inventory clients, background jobs and health checks. Verify a second administrative access path. If exposure is suspected, disable affected access immediately and review active sessions.
 2. Generate credentials in the secret manager. For uninterrupted rotation, prepare a second identity with the same minimal privileges. Schedule maintenance for accounts supporting only one password.
-3. Apply the change on the server. In MariaDB and MySQL check the exact user and host pair and use protected account management. In PostgreSQL use interactive psql, for example `\password app_reader`. In MongoDB use the correct authentication database over TLS, for example `db.changeUserPassword("appuser", passwordPrompt())`. In Redis Enterprise update ACL assignments and database access separately from cluster access.
+3. Apply the change on the server. In MariaDB and MySQL check the exact user and host pair and use protected account management. In PostgreSQL use interactive psql, for example `\password app_reader`. In MongoDB use the correct authentication database over TLS, for example `db.getSiblingDB("appdb").changeUserPassword("appuser", passwordPrompt())`. In Redis Enterprise update ACL assignments and database access separately from cluster access.
 4. Update configuration, clients and jobs. In Weaviate check keys, users and root identities together. Recreate containers using the same Compose variant, including the TLS overlay for PostgreSQL TLS. Changes to `.env` alone do not rotate existing SQL or MongoDB accounts. Never delete volumes to rotate credentials.
 5. Use fresh sessions to test allowed and denied operations. Revoke old credentials and verify rejection. On failure use the independent administration path to issue new credentials. Record the date, owner and outcome without secrets.
 
@@ -145,3 +145,10 @@ Restore from external storage after significant changes and on a regular schedul
 | Recovery | Test target, start, finish, recovered data point, variance from RPO and RTO |
 | Function | Expected and actual sample results, authentication, TLS, allowed and denied operations |
 | Approval | Owner, result, outstanding actions, next test date |
+
+## Auditing, logs and encryption
+
+- Assign responsibility for reviewing logins, denied access and privilege changes. Use test accounts to verify event coverage. Logs may contain SQL and personal data. Restrict access, protect against tampering and delete expired records.
+- The [MariaDB Audit Plugin](https://mariadb.com/docs/server/reference/plugins/mariadb-audit-plugin) is optional. Test event filters and log destinations before enabling it. The Community templates do not include [MySQL Enterprise Audit](https://dev.mysql.com/doc/refman/8.4/en/audit-log.html) or [MongoDB Enterprise Auditing](https://www.mongodb.com/docs/manual/core/auditing/). Verify required audit coverage before deployment. Error and slow query logs alone are insufficient.
+- For MongoDB with `logRotate: rename`, schedule an authenticated maintenance job to [rotate logs](https://www.mongodb.com/docs/manual/tutorial/rotate-log-files/) with `db.adminCommand({logRotate: 1})`. Verify renaming and new entries. Monitor disk space and expire old logs across services. Account for replication and recovery requirements before purging binary logs.
+- Encrypt data, log and backup storage separately, for example on encrypted host volumes. The MongoDB Community template does not enable storage engine encryption. Keep keys separate from the protected data and include key recovery in restore tests.
