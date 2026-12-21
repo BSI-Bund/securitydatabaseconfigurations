@@ -113,6 +113,18 @@ The TLS override uses:
 
 Only these three certificate/key files are mounted individually into the database container. The generator stores the private development CA separately under `${XDG_DATA_HOME:-$HOME/.local/share}/db-sec-conf/postgresql-dev-ca`; set `CA_DIR` to choose another protected directory outside the repository. An existing CA there is reused. Secure older `ssl/ca.key` files outside the deployed certificate directory; the TLS override does not mount them.
 
+At each container start the [TLS entrypoint](postgres-compose/scripts/tls-entrypoint.sh) copies the three read-only inputs from `/run/tls-source/` into a private tmpfs at `/etc/postgresql/ssl/`. The copies belong to `postgres:postgres` with mode `0600`. This enforces [PostgreSQL key permissions](https://www.postgresql.org/docs/18/ssl-tcp.html) even when host permissions differ. The host key remains unchanged. Restrict its access separately to the authorized account using `chmod 600 ssl/server.key` on Unix or ACLs on Windows.
+
+For a restart loop caused by key permissions, update the TLS Compose file and entrypoint together. From `postgres-compose/` use the original project name and `.env`. Compose reuses the data volume. A simple `restart` does not apply changed mounts.
+
+```bash
+./scripts/up-local-tls.sh
+docker compose -f docker-compose.yml -f docker-compose.tls.yml exec postgres \
+  stat -c '%U:%G %a' /etc/postgresql/ssl/server.key
+```
+
+Expected output `postgres:postgres 600`.
+
 Client example with certificate verification:
 
 ```bash
@@ -296,7 +308,7 @@ This setup follows the [shared BSI alignment for all database templates](../../.
 | `./initdb:/docker-entrypoint-initdb.d:ro` | Initial SQL scripts, first start only |
 | `../postgresql.conf:/etc/postgresql/postgresql.conf:ro` | Base server configuration |
 | `../pg_hba.conf:/etc/postgresql/pg_hba.conf:ro` | Base authentication rules |
-| `./ssl/{server.crt,server.key,ca.crt}` | Three individual read-only file mounts under `/etc/postgresql/ssl/`, TLS mode only |
+| `./ssl/{server.crt,server.key,ca.crt}` | Three read-only files under `/run/tls-source/`, private copies in `/etc/postgresql/ssl/` (TLS mode only) |
 | `127.0.0.1:5432` | PostgreSQL access from the host |
 | `127.0.0.1:8080` | Adminer access from the host |
 

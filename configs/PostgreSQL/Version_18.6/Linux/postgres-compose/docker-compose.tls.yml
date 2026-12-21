@@ -9,28 +9,32 @@
 
 services:
   postgres:
+    entrypoint: ["/bin/sh", "/usr/local/bin/tls-entrypoint.sh"]
+    tmpfs:
+      - /etc/postgresql/ssl:mode=0700
     command:
       - "postgres"
       - "-c"
       - "config_file=/etc/postgresql/postgresql-tls.conf"
     volumes:
+      - ./scripts/tls-entrypoint.sh:/usr/local/bin/tls-entrypoint.sh:ro
       - ../postgresql-tls.conf:/etc/postgresql/postgresql-tls.conf:ro
       - ../pg_hba-tls.conf:/etc/postgresql/pg_hba-tls.conf:ro
       - type: bind
         source: ./ssl/server.crt
-        target: /etc/postgresql/ssl/server.crt
+        target: /run/tls-source/server.crt
         read_only: true
         bind:
           create_host_path: false
       - type: bind
         source: ./ssl/server.key
-        target: /etc/postgresql/ssl/server.key
+        target: /run/tls-source/server.key
         read_only: true
         bind:
           create_host_path: false
       - type: bind
         source: ./ssl/ca.crt
-        target: /etc/postgresql/ssl/ca.crt
+        target: /run/tls-source/ca.crt
         read_only: true
         bind:
           create_host_path: false

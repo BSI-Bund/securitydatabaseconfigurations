@@ -113,6 +113,18 @@ Die TLS-Variante nutzt:
 
 Nur diese drei Zertifikats-/Schlüsseldateien werden einzeln in den Datenbankcontainer gemountet. Der Generator speichert die private Entwicklungs-CA separat unter `${XDG_DATA_HOME:-$HOME/.local/share}/db-sec-conf/postgresql-dev-ca`; mit `CA_DIR` kann ein anderes geschütztes Verzeichnis außerhalb des Repositorys gewählt werden. Eine bestehende CA dort wird wiederverwendet. Ältere `ssl/ca.key`-Dateien außerhalb des bereitgestellten Zertifikatsverzeichnisses sichern; sie werden vom TLS-Override nicht eingebunden.
 
+Der [TLS-Start](postgres-compose/scripts/tls-entrypoint.sh) kopiert die drei schreibgeschützt eingebundenen Dateien bei jedem Containerstart aus `/run/tls-source/` in das private tmpfs unter `/etc/postgresql/ssl/`. Die Kopien gehören `postgres:postgres` und haben Modus `0600`. Damit gelten die [PostgreSQL-Schlüsselrechte](https://www.postgresql.org/docs/18/ssl-tcp.html) auch bei abweichenden Host-Rechten. Der Host-Schlüssel bleibt unverändert. Dort den Zugriff separat auf das berechtigte Konto beschränken, unter Unix mit `chmod 600 ssl/server.key`, unter Windows per ACL.
+
+Bei einer Neustartschleife wegen der Schlüsselrechte die aktualisierte TLS-Compose-Datei und das Startskript zusammen übernehmen. Aus `postgres-compose/` mit dem bisherigen Projektnamen und der bisherigen `.env` ausführen. Compose übernimmt das bestehende Daten-Volume. Ein einfaches `restart` übernimmt geänderte Mounts nicht.
+
+```bash
+./scripts/up-local-tls.sh
+docker compose -f docker-compose.yml -f docker-compose.tls.yml exec postgres \
+  stat -c '%U:%G %a' /etc/postgresql/ssl/server.key
+```
+
+Erwartete Ausgabe `postgres:postgres 600`.
+
 Client-Beispiel mit Zertifikatsprüfung:
 
 ```bash
@@ -296,7 +308,7 @@ Für dieses Setup gilt das [gemeinsame BSI-Alignment für alle Datenbankvorlagen
 | `./initdb:/docker-entrypoint-initdb.d:ro` | Initiale SQL-Skripte, nur beim ersten Start |
 | `../postgresql.conf:/etc/postgresql/postgresql.conf:ro` | Basis-Serverkonfiguration |
 | `../pg_hba.conf:/etc/postgresql/pg_hba.conf:ro` | Basis-Authentifizierungsregeln |
-| `./ssl/{server.crt,server.key,ca.crt}` | Drei einzelne schreibgeschützte Datei-Mounts unter `/etc/postgresql/ssl/`, nur TLS-Modus |
+| `./ssl/{server.crt,server.key,ca.crt}` | Drei schreibgeschützte Dateien unter `/run/tls-source/`, private Kopien in `/etc/postgresql/ssl/` (nur TLS-Modus) |
 | `127.0.0.1:5432` | PostgreSQL-Zugriff vom Host |
 | `127.0.0.1:8080` | Adminer-Zugriff vom Host |
 
