@@ -1,5 +1,7 @@
 # PostgreSQL - Windows
 
+[Passwörter, API-Keys, Backup und Wiederherstellung](../../../../docs/Operations-de.md)
+
 [English](README.md) · [Datenbankübersicht](../../README-de.md) · [BSI-Alignment](../../../README-de.md#bsi-alignment)
 
 - [Sicherheitsstatus](#sicherheitsstatus)
@@ -23,7 +25,7 @@ Dies ist eine sichere Baseline, aber keine Produktionsgarantie. Genutzt werden l
 
 `postgres` ist die Bootstrap-/Wartungsrolle mit Superuser-Rechten. Für normalen Zugriff sind die Beispielrollen `app_admin` und `app_reader` vorgesehen.
 
-Vor produktiver Nutzung: Beispielpasswörter ersetzen, TLS vor Remote-Zugriff aktivieren, Datei-ACLs beschränken, Backups konfigurieren, Restore testen und Windows-Firewall/Service-Rechte prüfen. Keine Beispielkonfiguration kann alle Sicherheitsanforderungen jeder Umgebung vollständig abdecken; Secret-Management, Verschlüsselung ruhender Daten, OS-Hardening, Firewall-Regeln, Patch-Management und Anwendungsschutz bleiben Teil des Deployments.
+Vor produktiver Nutzung: individuelle Passwörter setzen, TLS vor Remote-Zugriff aktivieren, Datei-ACLs beschränken, Backups konfigurieren, Restore testen und Windows-Firewall/Service-Rechte prüfen. Keine Beispielkonfiguration kann alle Sicherheitsanforderungen jeder Umgebung vollständig abdecken; Secret-Management, Verschlüsselung ruhender Daten, OS-Hardening, Firewall-Regeln, Patch-Management und Anwendungsschutz bleiben Teil des Deployments.
 
 Backup-Zeitplanung, Verschlüsselung, externe Ablage, Aufbewahrung und Restore-Tests sind für Windows separat einzurichten; die Linux-Compose-Hilfsskripte gehören nicht zu diesem Setup. Für Point-in-Time-Recovery zusätzlich WAL-Archivierung planen. PostgreSQL-, Host- und Plattform-Updates verfolgen sowie Logumfang, Weiterleitung und Aufbewahrung festlegen.
 
@@ -65,7 +67,7 @@ PostgreSQL-Client öffnen:
 
 Nach dem Start in einer administrativen Sitzung mit `SHOW config_file;` und `SHOW hba_file;` prüfen, welche Dateien tatsächlich aktiv sind.
 
-Die Beispielrollen existieren erst nach der Initialisierung. Passwörter in [`init_scripts/init_users.sql`](init_scripts/init_users.sql) ersetzen und dann aus diesem README-Verzeichnis ausführen:
+Das Skript [`init_users.sql`](init_scripts/init_users.sql) legt neue Rollen mit `NOLOGIN` an. Aus diesem Verzeichnis ausführen.
 
 ```powershell
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d postgres -v ON_ERROR_STOP=1 -f .\init_scripts\init_users.sql
@@ -104,9 +106,19 @@ Empfohlene Beispielrollen:
 | `app_reader` | Lesender Zugriff | Zugriff auf `appdb`, `SELECT` im Schema `public`, kein Superuser |
 | `postgres` | Initialisierung, Backup/Restore, Wartung | Superuser; nicht für normalen Anwendungszugriff |
 
-Die Beispielpasswörter in `init_users.sql` müssen vor produktionsnaher Nutzung geändert werden.
+In einer interaktiven administrativen psql-Sitzung für jede neue Rolle ein eigenes Passwort setzen. Erst bei erfolgreicher Eingabe die Anmeldung freigeben. Bei vorhandenen Rollen den aktuellen Status prüfen.
 
-Beide Anwendungsrollen sind Rollen mit `LOGIN`, also Datenbankbenutzer. `app_admin` besitzt keine allgemeinen Administrationsrechte: `ALTER` und `DROP` setzen im Regelfall Objekteigentum voraus. Die vom Initialisierungskonto angelegte Tabelle `public.users` gehört diesem Konto, nicht `app_admin`.
+```text
+\password app_admin
+\password app_reader
+```
+
+```sql
+ALTER ROLE app_admin LOGIN;
+ALTER ROLE app_reader LOGIN;
+```
+
+Nach der Freigabe sind beide Anwendungsrollen Rollen mit `LOGIN`, also Datenbankbenutzer. `app_admin` besitzt keine allgemeinen Administrationsrechte: `ALTER` und `DROP` setzen im Regelfall Objekteigentum voraus. Die vom Initialisierungskonto angelegte Tabelle `public.users` gehört diesem Konto, nicht `app_admin`.
 
 ---
 

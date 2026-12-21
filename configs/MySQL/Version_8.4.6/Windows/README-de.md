@@ -1,5 +1,7 @@
 # MySQL – Windows
 
+[Passwörter, API-Keys, Backup und Wiederherstellung](../../../../docs/Operations-de.md)
+
 [English](README.md) · [Datenbankübersicht](../../README-de.md) · [BSI-Alignment](../../../README-de.md#bsi-alignment)
 
 - [Installation und aktive Konfiguration](#installation-und-aktive-konfiguration)

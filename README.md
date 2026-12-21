@@ -1,5 +1,7 @@
 # Secure database configurations
 
+[Passwords, API keys, backup and recovery](docs/Operations.md)
+
 [Deutsch](README-de.md)
 
 This repository contains configuration templates and operating instructions for MariaDB, MongoDB, MySQL, PostgreSQL, Redis Enterprise, and Weaviate. It provides a starting point for hardening your database environments. Each setup guide explains the measures already implemented and the preparation still required.
@@ -15,7 +17,7 @@ This repository contains configuration templates and operating instructions for 
 
 1. Select a DBMS and its guide from the table below.
 2. Read the entire platform-specific README. It lists prerequisites, files, working directory, and startup sequence.
-3. Adapt the configuration, sample secrets, network exposure, and storage paths to your environment. For Compose setups, copy `.env.example` to `.env` in the directory specified by the guide.
+3. Adapt the configuration, credentials, network exposure, and storage paths to your environment. For new Compose setups, [generate credentials](docs/Operations.md#set-up-credentials) or create a new `.env` manually from the template in the specified directory.
 4. Prepare certificates and required directories before startup where the guide requires them.
 5. After startup, check the effective configuration, authentication, TLS, and logging; test backup and restore.
 
@@ -65,7 +67,7 @@ Version-dependent configuration or setup changes receive a new version folder. W
 
 Shared objectives include encrypted connections, restricted network access, separate administration and application accounts, least privilege, useful logs, and recoverable backups. The implementation differs between templates.
 
-Replace sample secrets before use. Set up patch management, host and file protection, monitoring, backup retention and encryption, and regular restore tests for your environment. A persistent Docker volume or enabled replication does not replace a backup.
+Set unique credentials before use. Set up patch management, host and file protection, monitoring, backup retention and encryption, and regular restore tests for your environment. A persistent Docker volume or enabled replication does not replace a backup.
 
 ## TLS and certificates
 

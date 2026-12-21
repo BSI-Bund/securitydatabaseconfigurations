@@ -1,5 +1,7 @@
 # MongoDB 8 – Windows
 
+[Passwörter, API-Keys, Backup und Wiederherstellung](../../../../docs/Operations-de.md)
+
 [English](README.md) · [Datenbankübersicht](../../README-de.md) · [BSI-Alignment](../../../README-de.md#bsi-alignment)
 
 Die Vorlage [`mongod.conf`](mongod.conf) betreibt eine einzelne Instanz mit TLS und aktivierter Autorisierung. Für die Einrichtung werden MongoDB Community und separat `mongosh` benötigt: [Installation unter Windows](https://www.mongodb.com/docs/manual/tutorial/install-mongodb-on-windows/).

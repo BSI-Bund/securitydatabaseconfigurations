@@ -14,7 +14,7 @@ services:
     environment:
       MONGO_INITDB_DATABASE: ${MONGO_DATABASE}
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Set MONGO_PASSWORD in .env}
     entrypoint: ["/bin/sh", "/usr/local/bin/prepare-container.sh"]
     tmpfs:
       - /etc/ssl/mongodb:mode=0700

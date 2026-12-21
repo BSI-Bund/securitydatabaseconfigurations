@@ -1,5 +1,7 @@
 # MySQL Community Server – Konfigurationen
 
+[Passwörter, API-Keys, Backup und Wiederherstellung](../../docs/Operations-de.md)
+
 [English](README.md)
 
 ## Version und Betriebsmodelle

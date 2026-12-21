@@ -1,5 +1,7 @@
 # MariaDB – Windows
 
+[Passwords, API keys, backup and recovery](../../../../docs/Operations.md)
+
 [Deutsch](README-de.md) · [Database overview](../../README.md) · [BSI alignment](../../../README.md#bsi-alignment)
 
 - [Installation and active configuration](#installation-and-active-configuration)
@@ -53,9 +55,16 @@ Run client commands in a regular PowerShell; the `&` call operator executes the 
 
 The password is requested interactively. Use administration accounts for setup and maintenance; give applications separate, restricted accounts.
 
-First adapt passwords and allowed hosts in [`init_scripts/init_users.sql`](init_scripts/init_users.sql). Run the file in an administrative client session, for example with `SOURCE C:/path/to/repository/configs/MariaDB/Version_11/Windows/init_scripts/init_users.sql;`. It creates `appdb`, `app_admin`, and `app_reader`; it does not initialize an empty data directory.
+First adapt allowed hosts in [`init_scripts/init_users.sql`](init_scripts/init_users.sql). Run the file in an administrative client session, for example with `SOURCE C:/path/to/repository/configs/MariaDB/Version_11/Windows/init_scripts/init_users.sql;`. It creates `appdb`, `app_admin`, and `app_reader`; it does not initialize an empty data directory.
 
 Alternatively, run `init_scripts\init_mariadb.bat`. It only applies the adjacent `init_users.sql` through the client to the running service; it does not start or stop servers. The administration password is requested interactively. Set `MARIADB_BIN`, `MARIADB_HOST`, `MARIADB_PORT`, and `MARIADB_ADMIN` for non-default installations. Missing files and SQL/connection failures produce a nonzero exit code.
+
+New accounts are locked and limited to `localhost`. First set separate passwords in a protected account management tool. Only then unlock the accounts. Adjust account hosts consistently. Review existing accounts and previous `%` grants separately.
+
+```sql
+ALTER USER 'app_admin'@'localhost' ACCOUNT UNLOCK;
+ALTER USER 'app_reader'@'localhost' ACCOUNT UNLOCK;
+```
 
 ## Configure TLS
 
@@ -89,7 +98,7 @@ The following reference contains recommendations. Check effective values with `S
 | `ssl-cert`| Server certificate| `C:/mariadb/ssl/server-cert.pem` |
 | `ssl-key` | Server key        | `C:/mariadb/ssl/server-key.pem` |
 
-> Enforce TLS via SQL: `ALTER USER 'app_admin'@'%' REQUIRE SSL;`
+> Enforce TLS via SQL: `ALTER USER 'app_admin'@'localhost' REQUIRE SSL;`
 
 ### Storage & performance
 

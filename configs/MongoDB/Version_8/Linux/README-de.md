@@ -1,5 +1,7 @@
 # MongoDB 8 – Linux mit Docker Compose
 
+[Passwörter, API-Keys, Backup und Wiederherstellung](../../../../docs/Operations-de.md)
+
 [English](README.md) · [Datenbankübersicht](../../README-de.md) · [BSI-Alignment](../../../README-de.md#bsi-alignment)
 
 Diese Vorlage betreibt eine einzelne MongoDB-Instanz. Die Dateien sind [`mongod.conf`](mongod.conf) und [`mongodb-compose/docker-compose.yml`](mongodb-compose/docker-compose.yml). Das Compose-Beispiel verwendet den Versionstag `mongo:8.3.11-noble`. Die [Versionszuordnung](../../README-de.md#versionsgültigkeit-und-prüfstand) unterscheidet diesen Linux-Prüfstand von der Windows-Vorlage für 8.0.
@@ -17,11 +19,13 @@ Docker mit Compose, OpenSSL für das Zertifikatsbeispiel und `mongosh` auf dem C
 
 ```bash
 cd mongodb-compose
-cp .env.example .env
+umask 077
+test -e .env || cp -n .env.example .env
+chmod 600 .env
 mkdir -p ssl
 ```
 
-1. Alle Beispiel-Secrets in `.env` ersetzen. `MONGO_USER` und `MONGO_PASSWORD` werden als `MONGO_INITDB_ROOT_USERNAME` und `MONGO_INITDB_ROOT_PASSWORD` übergeben: Dieses Konto wird in der Authentifizierungsdatenbank `admin` angelegt und erhält die **clusterweit wirksame Rolle `root`**, auch wenn der Beispielname `appuser` lautet.
+1. In `.env` ein eigenes Administrationspasswort setzen. `MONGO_USER` und `MONGO_PASSWORD` werden als `MONGO_INITDB_ROOT_USERNAME` und `MONGO_INITDB_ROOT_PASSWORD` übergeben: Dieses Konto wird in der Authentifizierungsdatenbank `admin` angelegt und erhält die **clusterweit wirksame Rolle `root`**, auch wenn der Beispielname `appuser` lautet.
 2. Nach der [TLS-Anleitung](../../../../docs/TLS-de.md) CA-, Server- und Clientzertifikat erstellen. Die Server-SANs müssen `localhost` sowie gegebenenfalls den tatsächlich verwendeten Container-/DNS-Namen abdecken.
 3. Die folgenden Dateien in `mongodb-compose/ssl/` bereitstellen:
 

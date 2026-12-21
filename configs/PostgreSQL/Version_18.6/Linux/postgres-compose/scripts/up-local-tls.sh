@@ -5,8 +5,9 @@ set -eu
 # waits for PostgreSQL to become healthy, and verifies that TLS is enforced.
 
 COMPOSE_ENV_FILE="${COMPOSE_ENV_FILE:-.env}"
-if [ ! -f "$COMPOSE_ENV_FILE" ] && [ -f ".env.example" ]; then
-  COMPOSE_ENV_FILE=".env.example"
+if [ ! -f "$COMPOSE_ENV_FILE" ]; then
+  echo "Missing $COMPOSE_ENV_FILE. Configure credentials before running this script." >&2
+  exit 1
 fi
 
 POSTGRES_SERVICE="${POSTGRES_SERVICE:-postgres}"
@@ -61,13 +62,13 @@ if [ -z "$POSTGRES_TLS_TEST_PASSWORD" ]; then
   exit 1
 fi
 
-compose_tls exec -T -e PGPASSWORD="$POSTGRES_TLS_TEST_PASSWORD" \
+PGPASSWORD="$POSTGRES_TLS_TEST_PASSWORD" compose_tls exec -T -e PGPASSWORD \
   -e PGSSLMODE=verify-full -e PGSSLROOTCERT=/etc/postgresql/ssl/ca.crt "$POSTGRES_SERVICE" \
   psql --host=127.0.0.1 --port=5432 --dbname="$POSTGRES_DB" --username="$POSTGRES_TLS_TEST_USER" \
   -v ON_ERROR_STOP=1 \
   -c "SELECT ssl, version, cipher FROM pg_stat_ssl WHERE pid = pg_backend_pid();"
 
-if compose_tls exec -T -e PGPASSWORD="$POSTGRES_TLS_TEST_PASSWORD" -e PGSSLMODE=disable "$POSTGRES_SERVICE" \
+if PGPASSWORD="$POSTGRES_TLS_TEST_PASSWORD" compose_tls exec -T -e PGPASSWORD -e PGSSLMODE=disable "$POSTGRES_SERVICE" \
   psql --host=127.0.0.1 --port=5432 --dbname="$POSTGRES_DB" --username="$POSTGRES_TLS_TEST_USER" \
   -v ON_ERROR_STOP=1 \
   -c "SELECT 1;" >/dev/null 2>&1; then

@@ -1,5 +1,7 @@
 # MariaDB – Linux mit Docker Compose
 
+[Passwörter, API-Keys, Backup und Wiederherstellung](../../../../docs/Operations-de.md)
+
 [English](README.md) · [Datenbankübersicht](../../README-de.md) · [BSI-Alignment](../../../README-de.md#bsi-alignment)
 
 Diese Vorlage kombiniert **MariaDB 11.8** und Adminer. Die Datenbankkonfiguration liegt in [`mariadb.cnf`](mariadb.cnf), die Compose-Datei in [`mariadb-compose/docker-compose.yml`](mariadb-compose/docker-compose.yml). Das Compose-Beispiel verwendet den Versionstag `mariadb:11.8.3`; die [Versionszuordnung](../../README-de.md#versionsgültigkeit-und-prüfstand) nennt den Plattform-Prüfstand.
@@ -26,11 +28,13 @@ Alle folgenden Compose-Befehle werden im Verzeichnis `mariadb-compose/` ausgefü
 
 ```bash
 cd mariadb-compose
-cp .env.example .env
+umask 077
+test -e .env || cp -n .env.example .env
+chmod 600 .env
 mkdir -p ssl
 ```
 
-1. In `.env` sämtliche Beispielpasswörter ersetzen und bei Bedarf `DB_PORT` anpassen.
+1. In `.env` für jedes Konto ein eigenes Passwort setzen und bei Bedarf `DB_PORT` anpassen.
 2. Nach der [TLS-Anleitung](../../../../docs/TLS-de.md) Zertifikate bereitstellen: `ssl/ca-cert.pem`, `ssl/server-cert.pem` und `ssl/server-key.pem`. Die erzeugten Dateien gegebenenfalls passend umbenennen; den privaten CA-Schlüssel nicht kopieren.
 3. Die Zertifikats-SANs müssen `localhost` und den Compose-Servicenamen `mariadb` abdecken, damit sowohl der Host-Client als auch Adminer den Servernamen prüfen können.
 4. Die Mounts sind bereits enthalten. Das Startskript kopiert nur die drei benötigten PEM-Dateien aus dem schreibgeschützten `ssl/` in ein privates tmpfs-Verzeichnis und setzt Eigentümer und Rechte für `mysql`. Der private Schlüssel erhält Modus `0600`; das Logverzeichnis wird im persistenten Volume `mariadb_logs` mit passenden Rechten angelegt. Es werden nur die drei benötigten Dateien einzeln eingebunden; weitere Dateien im Quellordner werden nicht im Container sichtbar.
@@ -39,6 +43,8 @@ mkdir -p ssl
 ```bash
 docker compose config --quiet
 ```
+
+Der Healthcheck liest das einzeilige Root-Passwort aus einer privaten Clientdatei im flüchtigen Dateisystem unter `/run/db-health`. Nach einem Passwortwechsel auch die Container-Konfiguration aktualisieren und den Container neu erstellen.
 
 TLS ist in `mariadb.cnf` bereits mit expliziten Zertifikatspfaden und `require_secure_transport=ON` konfiguriert. Ohne die vorherige Zertifikatseinbindung ist die Vorlage nicht startfertig.
 

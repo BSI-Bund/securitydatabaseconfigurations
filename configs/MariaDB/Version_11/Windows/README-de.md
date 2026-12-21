@@ -1,5 +1,7 @@
 # MariaDB – Windows
 
+[Passwörter, API-Keys, Backup und Wiederherstellung](../../../../docs/Operations-de.md)
+
 [English](README.md) · [Datenbankübersicht](../../README-de.md) · [BSI-Alignment](../../../README-de.md#bsi-alignment)
 
 - [Installation und aktive Konfiguration](#installation-und-aktive-konfiguration)
@@ -53,9 +55,16 @@ Die Client-Befehle können in einer normalen PowerShell ausgeführt werden; der 
 
 Das Passwort wird interaktiv abgefragt. Administrationskonten nur für Einrichtung und Wartung verwenden; Anwendungen erhalten eigene, eingeschränkte Konten.
 
-Für die Beispielkonten zunächst Passwörter und die erlaubten Hosts in [`init_scripts/init_users.sql`](init_scripts/init_users.sql) anpassen. Dann aus einer administrativen Client-Sitzung die Datei ausführen, beispielsweise mit `SOURCE C:/Pfad/zum/Repository/configs/MariaDB/Version_11/Windows/init_scripts/init_users.sql;`. Das Skript legt `appdb`, `app_admin` und `app_reader` an; es initialisiert kein leeres Datenverzeichnis.
+Für die Beispielkonten zunächst die erlaubten Hosts in [`init_scripts/init_users.sql`](init_scripts/init_users.sql) anpassen. Dann aus einer administrativen Client-Sitzung die Datei ausführen, beispielsweise mit `SOURCE C:/Pfad/zum/Repository/configs/MariaDB/Version_11/Windows/init_scripts/init_users.sql;`. Das Skript legt `appdb`, `app_admin` und `app_reader` an; es initialisiert kein leeres Datenverzeichnis.
 
 Alternativ `init_scripts\init_mariadb.bat` aufrufen. Das Skript führt ausschließlich die daneben liegende `init_users.sql` über den Client gegen den laufenden Dienst aus; es startet oder beendet keine Server. Das Administrationspasswort wird interaktiv abgefragt. Bei abweichender Installation `MARIADB_BIN`, `MARIADB_HOST`, `MARIADB_PORT` und `MARIADB_ADMIN` setzen. Fehlende Dateien und SQL-/Verbindungsfehler führen zu einem Exitcode ungleich null.
+
+Neue Konten sind auf `localhost` beschränkt und gesperrt. In der geschützten Kontenverwaltung zuerst für jedes Konto ein eigenes Passwort festlegen. Erst danach entsperren. Bei geändertem Host alle Kontonamen entsprechend anpassen. Vorhandene Konten und frühere Freigaben für `%` separat prüfen.
+
+```sql
+ALTER USER 'app_admin'@'localhost' ACCOUNT UNLOCK;
+ALTER USER 'app_reader'@'localhost' ACCOUNT UNLOCK;
+```
 
 ## TLS einrichten
 
@@ -89,7 +98,7 @@ Die nachfolgende Referenz enthält Empfehlungen. Die tatsächlich wirksamen Wert
 | `ssl-cert`| Server-Zertifikat  | `C:/mariadb/ssl/server-cert.pem` |
 | `ssl-key` | Server-Schlüssel   | `C:/mariadb/ssl/server-key.pem` |
 
-> TLS-Zwang per SQL: `ALTER USER 'app_admin'@'%' REQUIRE SSL;`
+> TLS-Zwang per SQL: `ALTER USER 'app_admin'@'localhost' REQUIRE SSL;`
 
 ### Speicher & Performance
 

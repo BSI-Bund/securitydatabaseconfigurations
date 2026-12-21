@@ -1,5 +1,7 @@
 # PostgreSQL – Configurations
 
+[Passwords, API keys, backup and recovery](../../docs/Operations.md)
+
 [Deutsch](README-de.md)
 
 ## Version and operating models

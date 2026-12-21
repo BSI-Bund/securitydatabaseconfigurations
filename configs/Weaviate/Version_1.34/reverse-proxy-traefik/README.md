@@ -1,5 +1,7 @@
 # Weaviate 1.34.0 with Traefik and TLS
 
+[Passwords, API keys, backup and recovery](../../../../docs/Operations.md)
+
 [Deutsch](README-de.md) · [Base Weaviate variant](../README.md) · [BSI alignment](../../../README.md#bsi-alignment)
 
 This independent Compose setup exposes Weaviate over HTTPS through Traefik v3.5.6. It uses its own data volume, `weaviate_data_proxy`; data from the base variant is not transferred automatically.
@@ -14,13 +16,15 @@ This independent Compose setup exposes Weaviate over HTTPS through Traefik v3.5.
 
 ## Preparation and network exposure
 
-Prerequisites: Docker with Compose, OpenSSL 3 for the certificate example, and free host ports. Every command assumes this README directory and a POSIX shell.
+Prerequisites: Docker with Compose, curl, OpenSSL 3 for the certificate example, and free host ports. Every command assumes this README directory and Bash.
 
 ```bash
-cp .env.example .env
+umask 077
+test -e .env || cp -n .env.example .env
+chmod 600 .env
 ```
 
-Replace API keys in `.env` and check their mapping to `WEAVIATE_API_USERS`. `WEAVIATE_ROOT_USERS` determines root identities; assign appropriate roles to other users.
+Set unique API keys in `.env` and check their mapping to `WEAVIATE_API_USERS`. `WEAVIATE_ROOT_USERS` determines root identities; assign appropriate roles to other users.
 
 The [Compose file](docker-compose.yml) publishes these endpoints:
 
@@ -64,13 +68,15 @@ docker compose up -d
 docker compose ps
 ```
 
-The proxy variant's `.env.example` disables embedding modules. Ollama is not needed for these REST checks. Replace the API key placeholder with the value configured in `.env`:
+The proxy variant's `.env.example` disables embedding modules. Ollama is not needed for these REST checks. Enter one configured API key at the hidden Bash prompt.
 
 ```bash
-export WEAVIATE_API_KEY='REPLACE_WITH_KEY_FROM_ENV'
+read -r -s -p 'API key: ' WEAVIATE_API_KEY
+printf '\n'
+export WEAVIATE_API_KEY
 curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/.well-known/ready
-curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/meta -H "Authorization: Bearer ${WEAVIATE_API_KEY}"
-curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/schema -H "Authorization: Bearer ${WEAVIATE_API_KEY}"
+printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/meta -H @-
+printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/schema -H @-
 ```
 
 These commands verify the server certificate; `-k` is not needed. Readiness only confirms service readiness. Also verify the authenticated request succeeds. Compose healthchecks inspect the local HTTP endpoint; they do not establish that TLS or API key checks work.
@@ -101,7 +107,7 @@ The endpoint **from Weaviate** is `http://ollama:11434`. The endpoint **for the 
 
 A collection contains objects with defined properties. The REST API still names the collection-name field `class`; do not replace this API identifier with `collection`.
 
-Both supplied scripts connect directly to the local HTTP endpoint; the Ollama example also uses local gRPC. They do not test the Traefik TLS endpoint. Adapt `API_KEY` in each script before running. The examples modify data and may add more objects on repeated runs.
+Both supplied scripts connect directly to the local HTTP endpoint; the Ollama example also uses local gRPC. They do not test the Traefik TLS endpoint. Export one configured `WEAVIATE_API_KEY` as shown above, then run `unset WEAVIATE_API_KEY` after testing. The examples modify data and may add more objects on repeated runs.
 
 From a Python environment in this README directory, after completing the prerequisites for the respective example:
 

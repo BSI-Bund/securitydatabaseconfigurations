@@ -1,5 +1,7 @@
 # MySQL – Linux with Docker Compose
 
+[Passwords, API keys, backup and recovery](../../../../docs/Operations.md)
+
 [Deutsch](README-de.md) · [Database overview](../../README.md) · [BSI alignment](../../../README.md#bsi-alignment)
 
 This template combines **MySQL 8.4.13** and Adminer. The database configuration is [`my.cnf`](my.cnf); the Compose file is [`mysql-compose/docker-compose.yml`](mysql-compose/docker-compose.yml).
@@ -28,11 +30,13 @@ Run all following Compose commands from `mysql-compose/`. Starting from this REA
 
 ```bash
 cd mysql-compose
-cp .env.example .env
+umask 077
+test -e .env || cp -n .env.example .env
+chmod 600 .env
 mkdir -p ssl
 ```
 
-1. Replace every sample password in `.env` and adjust `DB_PORT` if needed.
+1. Set unique passwords in `.env` and adjust `DB_PORT` if needed.
 2. Follow the [TLS guide](../../../../docs/TLS.md) to prepare `ssl/ca-cert.pem`, `ssl/server-cert.pem`, and `ssl/server-key.pem`. Rename generated files as needed; do not copy the private CA key.
 3. Certificate SANs must cover `localhost` and the Compose service name `mysql` so both host clients and Adminer can verify the server name.
 4. Mounts are already included. The startup wrapper copies only the three required PEM files from read-only `ssl/` into a private tmpfs directory and sets ownership and permissions for `mysql`. The private key receives mode `0600`; the log directory is initialized with suitable permissions in persistent volume `mysql_logs`. Only the three required files are mounted individually; other files in the source directory are not exposed inside the container.
@@ -41,6 +45,8 @@ mkdir -p ssl
 ```bash
 docker compose config --quiet
 ```
+
+The health check reads the single-line root password from a private client file on temporary storage under `/run/db-health`. After rotation, update the container configuration and recreate the container.
 
 `my.cnf` already specifies certificate paths and `require_secure_transport=ON`. The template requires certificate integration before it is ready to start.
 

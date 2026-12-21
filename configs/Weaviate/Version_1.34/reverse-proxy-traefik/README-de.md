@@ -1,5 +1,7 @@
 # Weaviate 1.34.0 mit Traefik und TLS
 
+[Passwörter, API-Keys, Backup und Wiederherstellung](../../../../docs/Operations-de.md)
+
 [English](README.md) · [Weaviate-Basisvariante](../README-de.md) · [BSI-Alignment](../../../README-de.md#bsi-alignment)
 
 Dieses eigenständige Compose-Setup stellt Weaviate über Traefik v3.5.6 per HTTPS bereit. Es verwendet das eigene Daten-Volume `weaviate_data_proxy`; Daten der Basisvariante werden nicht automatisch übernommen.
@@ -14,13 +16,15 @@ Dieses eigenständige Compose-Setup stellt Weaviate über Traefik v3.5.6 per HTT
 
 ## Vorbereitung und Netzwerkzugriff
 
-Voraussetzungen: Docker mit Compose, OpenSSL 3 für das folgende Zertifikatsbeispiel und freie Host-Ports. Alle Befehle beziehen sich auf dieses README-Verzeichnis und eine POSIX-Shell.
+Voraussetzungen: Docker mit Compose, curl, OpenSSL 3 für das folgende Zertifikatsbeispiel und freie Host-Ports. Alle Befehle beziehen sich auf dieses README-Verzeichnis und Bash.
 
 ```bash
-cp .env.example .env
+umask 077
+test -e .env || cp -n .env.example .env
+chmod 600 .env
 ```
 
-In `.env` die API-Keys ersetzen und die Zuordnung zu `WEAVIATE_API_USERS` prüfen. `WEAVIATE_ROOT_USERS` bestimmt die Root-Identitäten; weiteren Nutzern passende Rollen zuweisen.
+In `.env` die API-Keys setzen und die Zuordnung zu `WEAVIATE_API_USERS` prüfen. `WEAVIATE_ROOT_USERS` bestimmt die Root-Identitäten; weiteren Nutzern passende Rollen zuweisen.
 
 Die [Compose-Datei](docker-compose.yml) veröffentlicht die folgenden Zugänge:
 
@@ -64,13 +68,15 @@ docker compose up -d
 docker compose ps
 ```
 
-Die `.env.example` dieser Proxy-Variante deaktiviert Embedding-Module. Für die folgenden REST-Prüfungen ist Ollama nicht nötig. Den API-Key-Platzhalter durch den in `.env` gesetzten Wert ersetzen:
+Die `.env.example` dieser Proxy-Variante deaktiviert Embedding-Module. Für die folgenden REST-Prüfungen ist Ollama nicht nötig. Einen einzelnen konfigurierten API-Key in Bash verdeckt eingeben.
 
 ```bash
-export WEAVIATE_API_KEY='REPLACE_WITH_KEY_FROM_ENV'
+read -r -s -p 'API key: ' WEAVIATE_API_KEY
+printf '\n'
+export WEAVIATE_API_KEY
 curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/.well-known/ready
-curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/meta -H "Authorization: Bearer ${WEAVIATE_API_KEY}"
-curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/schema -H "Authorization: Bearer ${WEAVIATE_API_KEY}"
+printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/meta -H @-
+printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body --cacert certs/local.crt https://weaviate.docker.localhost/v1/schema -H @-
 ```
 
 Die Befehle prüfen das Serverzertifikat; `-k` wird nicht benötigt. Readiness bestätigt nur Betriebsbereitschaft. Der authentifizierte Aufruf muss zusätzlich erfolgreich sein. Die Compose-Healthchecks prüfen den lokalen HTTP-Endpunkt und belegen keine funktionierende TLS- oder API-Key-Prüfung.
@@ -101,7 +107,7 @@ Der Endpoint **aus Weaviate** ist `http://ollama:11434`. Der Endpoint **für den
 
 Eine Collection enthält Objekte mit definierten Properties. In der REST-API heißt das Feld für den Collection-Namen weiterhin `class`; dieser API-Bezeichner darf nicht durch `collection` ersetzt werden.
 
-Beide vorhandenen Skripte verbinden sich direkt mit dem lokalen HTTP-Endpunkt, das Ollama-Beispiel zusätzlich mit lokalem gRPC. Sie prüfen den Traefik-TLS-Zugang nicht. `API_KEY` in den Skripten vor dem Aufruf an den eigenen Wert anpassen. Die Beispiele verändern Daten und können bei wiederholtem Aufruf weitere Objekte erzeugen.
+Beide vorhandenen Skripte verbinden sich direkt mit dem lokalen HTTP-Endpunkt, das Ollama-Beispiel zusätzlich mit lokalem gRPC. Sie prüfen den Traefik-TLS-Zugang nicht. Wie oben einen einzelnen `WEAVIATE_API_KEY` exportieren und nach dem Test mit `unset WEAVIATE_API_KEY` entfernen. Die Beispiele verändern Daten und können bei wiederholtem Aufruf weitere Objekte erzeugen.
 
 In einer Python-Umgebung aus diesem README-Verzeichnis, nach der für das jeweilige Beispiel nötigen Vorbereitung:
 

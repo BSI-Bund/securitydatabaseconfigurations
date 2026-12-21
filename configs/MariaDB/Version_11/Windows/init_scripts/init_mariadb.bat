@@ -10,7 +10,7 @@ set "MARIADB_CLIENT=%MARIADB_BIN%\mariadb.exe"
 if not exist "%MARIADB_CLIENT%" set "MARIADB_CLIENT=%MARIADB_BIN%\mysql.exe"
 if not exist "%MARIADB_CLIENT%" goto missing_client
 if not exist "%INIT_SQL%" goto missing_sql
-echo Replace example passwords in init_users.sql before continuing.
+echo New application accounts stay locked until you set passwords and unlock them.
 "%MARIADB_CLIENT%" --protocol=TCP --host="%MARIADB_HOST%" --port="%MARIADB_PORT%" --user="%MARIADB_ADMIN%" --password < "%INIT_SQL%"
 if errorlevel 1 goto failed
 echo MariaDB user initialization completed.

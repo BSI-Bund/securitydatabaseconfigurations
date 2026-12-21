@@ -7,21 +7,18 @@
 -- Connect to system database "mysql"
 USE mysql;
 
--- Set root password (if not set yet)
--- ALTER USER 'root'@'localhost' IDENTIFIED BY 'Str0ngRootP@ss!';
-
 -- Create application database
 CREATE DATABASE IF NOT EXISTS appdb
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_general_ci;
 
 -- Create admin user for the application
-CREATE USER IF NOT EXISTS 'app_admin'@'%' IDENTIFIED BY 'S3cur3P@ss!';
-GRANT ALL PRIVILEGES ON appdb.* TO 'app_admin'@'%';
+CREATE USER IF NOT EXISTS 'app_admin'@'localhost' ACCOUNT LOCK;
+GRANT ALL PRIVILEGES ON appdb.* TO 'app_admin'@'localhost';
 
 -- Optional: read-only user (e.g., for reports)
-CREATE USER IF NOT EXISTS 'app_reader'@'%' IDENTIFIED BY 'Read0nly!';
-GRANT SELECT ON appdb.* TO 'app_reader'@'%';
+CREATE USER IF NOT EXISTS 'app_reader'@'localhost' ACCOUNT LOCK;
+GRANT SELECT ON appdb.* TO 'app_reader'@'localhost';
 
 -- Apply privileges
 FLUSH PRIVILEGES;

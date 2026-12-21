@@ -1,5 +1,7 @@
 # MongoDB 8 – Windows
 
+[Passwords, API keys, backup and recovery](../../../../docs/Operations.md)
+
 [Deutsch](README-de.md) · [Database overview](../../README.md) · [BSI-Alignment](../../../README.md#bsi-alignment)
 
 The [`mongod.conf`](mongod.conf) template runs a single instance with TLS and authorization enabled. Install MongoDB Community and, separately, `mongosh`: [Windows installation](https://www.mongodb.com/docs/manual/tutorial/install-mongodb-on-windows/).

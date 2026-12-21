@@ -12,16 +12,17 @@ services:
       - "127.0.0.1:${DB_PORT:-3306}:3306" # local host access
     environment:
       TZ: "${TZ:-Europe/Berlin}"
-      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}"
       MYSQL_DATABASE: "${MYSQL_DATABASE}"
       MYSQL_USER: "${MYSQL_USER}"
-      MYSQL_PASSWORD: "${MYSQL_PASSWORD}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}"
     entrypoint: ["/bin/sh", "/usr/local/bin/prepare-container.sh"]
     command: ["mysqld"]
     tmpfs:
+      - /run/db-health:mode=0700
       - /etc/mysql/ssl:mode=0700
     healthcheck:
-      test: ["CMD-SHELL", "mysql -uroot -p\"$$MYSQL_ROOT_PASSWORD\" -e 'SELECT 1;' || exit 1"]
+      test: ["CMD", "mysql", "--defaults-extra-file=/run/db-health/client.cnf", "-uroot", "-e", "SELECT 1;"]
       interval: 10s
       timeout: 5s
       retries: 10

@@ -1,5 +1,7 @@
 # PostgreSQL - Linux (Docker Compose)
 
+[Passwords, API keys, backup and recovery](../../../../docs/Operations.md)
+
 [Deutsch](README-de.md) · [Database overview](../../README.md) · [BSI-Alignment](../../../README.md#bsi-alignment)
 
 **Version mapping:** The unchanged template applies to the tested versions **18.6 and 18.7**. Directory `Version_18.6` identifies its baseline. `POSTGRES_VERSION` selects the image; the default is `18.7`. Further versions require review under the [shared version policy](../../../README.md#versions-and-configuration-folders). Windows verification is listed separately in the [database overview](../../README.md#version-applicability-and-verification).
@@ -40,7 +42,7 @@ The official PostgreSQL 18 image stores data in a major-version-specific path; t
 
 `POSTGRES_USER` is the bootstrap superuser of the official PostgreSQL image and is not intended for normal application access. Use `app_admin` and `app_reader` for Adminer and application testing.
 
-Before production use, replace all example passwords, narrow network ranges, provide CA-issued certificates, define backup/WAL archiving, test restore, and review the full operating environment. No sample config can cover every security requirement of every deployment; secret management, encryption at rest, OS hardening, firewall rules, patch management, and application-layer controls still belong to the deployment.
+Before production use, set unique passwords, narrow network ranges, provide CA-issued certificates, define backup/WAL archiving, test restore, and review the full operating environment. No sample config can cover every security requirement of every deployment; secret management, encryption at rest, OS hardening, firewall rules, patch management, and application-layer controls still belong to the deployment.
 
 ---
 
@@ -48,7 +50,7 @@ Before production use, replace all example passwords, narrow network ranges, pro
 
 For existing 18.x instances, read the [vendor migration notes for 18.7](https://www.postgresql.org/docs/release/18.7/) before changing images. They describe potentially necessary `REINDEX`, a new full backup when using incremental backups, and requirements for C extensions. Runtime checks for this template establish fresh-install and backup/restore behavior, not a general upgrade approval for existing data.
 
-The first command block changes from this README directory into `postgres-compose/` once. Run all subsequent shell commands there. Edit `.env` and replace all sample secrets before startup.
+The first command block changes from this README directory into `postgres-compose/` once. Run all subsequent shell commands there. Edit `.env` and set unique credentials before startup.
 
 This setup defaults to PostgreSQL 18.7 and provides an Adminer web UI for local administration.
 It is based on official images:
@@ -58,11 +60,21 @@ It is based on official images:
 
 ```bash
 cd postgres-compose
-cp .env.example .env
+umask 077
+test -e .env || cp -n .env.example .env
+chmod 600 .env
+```
+
+Now fill all three password fields in `.env` with distinct values. Existing installations require password changes in PostgreSQL. Then start the base variant.
+
+```bash
+docker compose config --quiet
 docker compose up -d
 ```
 
 The default setup is intentionally runnable without certificates. PostgreSQL is exposed only on `127.0.0.1:${DB_PORT:-5432}` at the host level.
+
+The dedicated role creation session reads both application passwords through `\getenv`. It suspends SQL statement logging for statements containing passwords and then resets the logging settings. Check external audit and diagnostic tools separately for plaintext output.
 
 Initialization scripts run only with an empty data volume. Changes to `.env` do not alter existing databases or role passwords; update existing role passwords in an administrative SQL session.
 
@@ -104,7 +116,7 @@ Only these three certificate/key files are mounted individually into the databas
 Client example with certificate verification:
 
 ```bash
-PGPASSWORD='S3cur3P@ss!' psql "host=localhost port=5432 dbname=appdb user=app_admin sslmode=verify-full sslrootcert=ssl/ca.crt"
+psql -W "host=localhost port=5432 dbname=appdb user=app_admin sslmode=verify-full sslrootcert=ssl/ca.crt"
 ```
 
 For production-style deployments, replace the generated local CA and server certificate with certificates from your own CA. Keep `server.key` restricted to the PostgreSQL service user.
@@ -140,7 +152,7 @@ The table shows template values. Use the actual values configured in `.env` when
 | System | `PostgreSQL` | `PostgreSQL` |
 | Server | `postgres` | `postgres` |
 | User | `app_admin` | `app_reader` |
-| Password | `S3cur3P@ss!` | `Read0nly!` |
+| Password | `POSTGRES_APP_ADMIN_PASSWORD` | `POSTGRES_APP_READER_PASSWORD` |
 | Database | `appdb` | `appdb` |
 
 The `postgres` user is a superuser. It is needed for container initialization, backup/restore, and administrative checks, but should not be used for normal application or Adminer access.
@@ -153,7 +165,7 @@ Note: When Adminer shows `postgres` in the header, this is the Compose service/s
 
 ## Environment variables
 
-Example values live in `postgres-compose/.env.example`. Change all secrets before use:
+Example values live in `postgres-compose/.env.example`. Fill all three password fields before startup.
 
 ```dotenv
 POSTGRES_VERSION=18.7
@@ -161,10 +173,10 @@ TZ=Europe/Berlin
 DB_PORT=5432
 ADMINER_PORT=8080
 POSTGRES_USER=postgres
-POSTGRES_PASSWORD=ChangeMe!Root123
+POSTGRES_PASSWORD=
 POSTGRES_DB=appdb
-POSTGRES_APP_ADMIN_PASSWORD=S3cur3P@ss!
-POSTGRES_APP_READER_PASSWORD=Read0nly!
+POSTGRES_APP_ADMIN_PASSWORD=
+POSTGRES_APP_READER_PASSWORD=
 PGDATA=/var/lib/postgresql/18/docker
 ```
 
@@ -238,6 +250,17 @@ RPO is the maximum acceptable data loss; RTO is the target recovery time. Restor
 
 ```bash
 ./scripts/backup.sh
+```
+
+Use the actual backup path for both steps below. The check needs a running PostgreSQL container. It checks both files in the bundle and reads the entire dump without running SQL.
+
+```bash
+./scripts/restore.sh --check backups/appdb-YYYYMMDDTHHMMSSZ.XXXXXX
+```
+
+**Only proceed after a successful check and explicit target approval. The next command replaces the database.**
+
+```bash
 CONFIRM_RESTORE=appdb ./scripts/restore.sh backups/appdb-YYYYMMDDTHHMMSSZ.XXXXXX
 ```
 
@@ -286,8 +309,8 @@ The following `up` command starts the base variant without TLS. Use the startup 
 ```bash
 docker compose up -d
 docker compose logs -f
-docker compose exec -e PGPASSWORD='S3cur3P@ss!' postgres psql -U app_admin -d appdb
-docker compose exec -e PGPASSWORD='ChangeMe!Root123' postgres psql -U postgres -d appdb -f /docker-entrypoint-initdb.d/check_config.sql
+docker compose exec postgres psql -W -U app_admin -d appdb
+docker compose exec postgres psql -W -U postgres -d appdb -f /docker-entrypoint-initdb.d/check_config.sql
 docker compose down
 ```
 

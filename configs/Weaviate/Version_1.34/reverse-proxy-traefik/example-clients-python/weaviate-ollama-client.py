@@ -19,7 +19,9 @@ from weaviate.classes.config import Configure
 # --------------------------------------------------------------------
 # Configuration
 # --------------------------------------------------------------------
-API_KEY = "example-key-12345"
+API_KEY = os.environ.get("WEAVIATE_API_KEY")
+if not API_KEY:
+    raise SystemExit("Set WEAVIATE_API_KEY to one configured client key")
 
 # Host-facing endpoint (used by this client for preflight checks)
 OLLAMA_ENDPOINT_HOST = os.getenv("OLLAMA_ENDPOINT", "http://127.0.0.1:11434")

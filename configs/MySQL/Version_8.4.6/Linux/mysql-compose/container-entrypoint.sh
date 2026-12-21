@@ -31,5 +31,22 @@ chown mysql:mysql /etc/mysql/ssl /etc/mysql/ssl/*.pem /var/log/mysql
 chmod 0700 /etc/mysql/ssl /var/log/mysql
 chmod 0600 /etc/mysql/ssl/*.pem
 
+# Keep the password out of process arguments. Only the root health check
+# reads this client option file on a separate private tmpfs.
+(
+    umask 077
+    newline='
+'
+    cr=$(printf '\r')
+    case "$MYSQL_ROOT_PASSWORD" in
+        *"$newline"*|*"$cr"*)
+            echo "Root password must be a single line." >&2
+            exit 1
+            ;;
+    esac
+    escaped=$(printf '%s\n' "$MYSQL_ROOT_PASSWORD" | sed 's/["\\]/\\&/g')
+    printf '[client]\npassword="%s"\n' "$escaped" > /run/db-health/client.cnf
+)
+
 # Keep the official image's initialization and privilege drop.
 exec /usr/local/bin/docker-entrypoint.sh "$@"

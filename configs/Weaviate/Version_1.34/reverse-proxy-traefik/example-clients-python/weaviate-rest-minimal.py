@@ -3,10 +3,13 @@ Minimal REST-only Weaviate client using the direct local HTTP endpoint.
 Uses API-key authentication; this example does not test Traefik or TLS.
 """
 
+import os
 import requests
 import json
 
-API_KEY = "example-key-12345"
+API_KEY = os.environ.get("WEAVIATE_API_KEY")
+if not API_KEY:
+    raise SystemExit("Set WEAVIATE_API_KEY to one configured client key")
 BASE_URL = "http://127.0.0.1:8080"
 COLLECTION_NAME = "Question"
 DATA_URL = "https://raw.githubusercontent.com/weaviate-tutorials/quickstart/main/data/jeopardy_tiny.json"

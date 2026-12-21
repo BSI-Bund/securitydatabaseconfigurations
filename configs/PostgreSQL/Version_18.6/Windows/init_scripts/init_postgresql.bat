@@ -8,7 +8,7 @@ if not defined PGUSER set "PGUSER=postgres"
 set "INIT_SQL=%~dp0init_users.sql"
 if not exist "%POSTGRES_BIN%\psql.exe" goto missing_client
 if not exist "%INIT_SQL%" goto missing_sql
-echo Replace example passwords in init_users.sql before continuing.
+echo New application roles require a password and LOGIN after setup.
 "%POSTGRES_BIN%\psql.exe" -v ON_ERROR_STOP=1 -U "%PGUSER%" -d postgres -f "%INIT_SQL%" -c "SHOW config_file;" -c "SHOW hba_file;" -c "SHOW password_encryption;"
 if errorlevel 1 goto failed
 echo PostgreSQL user initialization completed.

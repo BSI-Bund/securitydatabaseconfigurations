@@ -7,19 +7,21 @@ umask 077
 
 POSTGRES_SERVICE="${POSTGRES_SERVICE:-postgres}"
 COMPOSE_ENV_FILE="${COMPOSE_ENV_FILE:-.env}"
-if [ ! -f "$COMPOSE_ENV_FILE" ] && [ -f ".env.example" ]; then
-  COMPOSE_ENV_FILE=".env.example"
+if [ ! -f "$COMPOSE_ENV_FILE" ]; then
+  echo "Missing $COMPOSE_ENV_FILE. Configure credentials before running this script." >&2
+  exit 1
 fi
 compose() {
   docker compose --env-file "$COMPOSE_ENV_FILE" "$@"
 }
 
-POSTGRES_USER="${POSTGRES_USER:-$(compose exec -T "$POSTGRES_SERVICE" printenv POSTGRES_USER 2>/dev/null || printf '%s' postgres)}"
-POSTGRES_DB="${POSTGRES_DB:-$(compose exec -T "$POSTGRES_SERVICE" printenv POSTGRES_DB 2>/dev/null || printf '%s' appdb)}"
-POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-$(compose exec -T "$POSTGRES_SERVICE" printenv POSTGRES_PASSWORD 2>/dev/null || true)}"
-
+CHECK_ONLY=0
+if [ "${1:-}" = "--check" ]; then
+  CHECK_ONLY=1
+  shift
+fi
 if [ "$#" -ne 1 ]; then
-  echo "Usage: $0 path/to/backup-directory-or-dump" >&2
+  echo "Usage: $0 [--check] path/to/backup-directory-or-dump" >&2
   exit 1
 fi
 
@@ -33,6 +35,7 @@ if [ ! -f "$BACKUP_FILE" ]; then
   exit 1
 fi
 
+POSTGRES_DB="${POSTGRES_DB:-$(compose exec -T "$POSTGRES_SERVICE" printenv POSTGRES_DB)}"
 case "$POSTGRES_DB" in
   *[!A-Za-z0-9_]*|''|postgres|template0|template1)
     echo "Unsafe POSTGRES_DB value: $POSTGRES_DB" >&2
@@ -40,15 +43,19 @@ case "$POSTGRES_DB" in
     ;;
 esac
 
-if [ "${CONFIRM_RESTORE:-}" != "$POSTGRES_DB" ]; then
+if [ "$CHECK_ONLY" = 0 ] && [ "${CONFIRM_RESTORE:-}" != "$POSTGRES_DB" ]; then
   echo "Refusing destructive restore." >&2
   echo "Set CONFIRM_RESTORE=$POSTGRES_DB and rerun to confirm the target database." >&2
   exit 1
 fi
 
-if [ -z "$POSTGRES_PASSWORD" ]; then
-  echo "POSTGRES_PASSWORD is not available; set POSTGRES_PASSWORD or provide COMPOSE_ENV_FILE." >&2
-  exit 1
+if [ "$CHECK_ONLY" = 0 ]; then
+  POSTGRES_USER="${POSTGRES_USER:-$(compose exec -T "$POSTGRES_SERVICE" printenv POSTGRES_USER)}"
+  POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-$(compose exec -T "$POSTGRES_SERVICE" printenv POSTGRES_PASSWORD 2>/dev/null || true)}"
+  if [ -z "$POSTGRES_PASSWORD" ]; then
+    echo "Missing PostgreSQL password for restore." >&2
+    exit 1
+  fi
 fi
 
 # A bundle's manifest also marks the backup as complete. Older flat backups
@@ -74,15 +81,34 @@ if [ ! -f "$CHECKSUM_FILE" ]; then
   echo "Missing checksum manifest: $CHECKSUM_FILE" >&2
   exit 1
 fi
-EXPECTED_SHA="$(awk -v name="$BACKUP_NAME" '$2 == name { print $1; count++ } END { if (count != 1) exit 1 }' "$CHECKSUM_FILE")" || {
-  echo "The checksum manifest must contain exactly one entry for the dump." >&2
-  exit 1
+verify_file() {
+  if [ ! -s "$2" ]; then
+    echo "Missing or empty backup component: $1" >&2
+    exit 1
+  fi
+  EXPECTED_SHA="$(awk -v name="$1" '$2 == name { print $1; count++ } END { if (count != 1) exit 1 }' "$CHECKSUM_FILE")" || {
+    echo "The checksum manifest must contain exactly one entry for $1." >&2
+    exit 1
+  }
+  if ! printf '%s\n' "$EXPECTED_SHA" | grep -Eq '^[[:xdigit:]]{64}$'; then
+    echo "Invalid SHA-256 checksum in manifest." >&2
+    exit 1
+  fi
+  EXPECTED_SHA="$(printf '%s' "$EXPECTED_SHA" | tr A-F a-f)"
+
+  if command -v sha256sum >/dev/null 2>&1; then
+    ACTUAL_SHA="$(sha256sum "$2" | awk '{print $1}')"
+  elif command -v shasum >/dev/null 2>&1; then
+    ACTUAL_SHA="$(shasum -a 256 "$2" | awk '{print $1}')"
+  else
+    echo "sha256sum or shasum is required." >&2
+    exit 1
+  fi
+  if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+    echo "$1 checksum mismatch; the target database has not been changed." >&2
+    exit 1
+  fi
 }
-if ! printf '%s\n' "$EXPECTED_SHA" | grep -Eq '^[[:xdigit:]]{64}$'; then
-  echo "Invalid SHA-256 checksum in manifest." >&2
-  exit 1
-fi
-EXPECTED_SHA="$(printf '%s' "$EXPECTED_SHA" | tr A-F a-f)"
 
 VALIDATION_DIR="$(mktemp -d "${TMPDIR:-/tmp}/db-restore.XXXXXX")"
 trap 'rm -rf "$VALIDATION_DIR"' EXIT
@@ -91,17 +117,9 @@ trap 'exit 1' HUP INT TERM
 # changes while validation or restore is running.
 ARCHIVE="$VALIDATION_DIR/database.dump"
 cp "$BACKUP_FILE" "$ARCHIVE"
-if command -v sha256sum >/dev/null 2>&1; then
-  ACTUAL_SHA="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
-elif command -v shasum >/dev/null 2>&1; then
-  ACTUAL_SHA="$(shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
-else
-  echo "sha256sum or shasum is required." >&2
-  exit 1
-fi
-if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
-  echo "Dump checksum mismatch; the target database has not been changed." >&2
-  exit 1
+verify_file "$BACKUP_NAME" "$ARCHIVE"
+if [ "$BACKUP_NAME" = database.dump ]; then
+  verify_file globals.sql "$BACKUP_PARENT/globals.sql"
 fi
 
 compose exec -T -e LC_ALL=C "$POSTGRES_SERVICE" \
@@ -120,13 +138,18 @@ fi
 compose exec -T "$POSTGRES_SERVICE" \
   pg_restore --create --exit-on-error --file=/dev/null < "$ARCHIVE"
 
-compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" "$POSTGRES_SERVICE" \
+if [ "$CHECK_ONLY" = 1 ]; then
+  echo "Archive checks passed for $POSTGRES_DB. No database changes made."
+  exit 0
+fi
+
+PGPASSWORD="$POSTGRES_PASSWORD" compose exec -T -e PGPASSWORD "$POSTGRES_SERVICE" \
   psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres \
   -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${POSTGRES_DB}' AND pid <> pg_backend_pid();"
 
 # --create restores database ownership, ACLs and database-specific settings.
 # The archive's database name was checked above because --create uses it.
-compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" "$POSTGRES_SERVICE" \
+PGPASSWORD="$POSTGRES_PASSWORD" compose exec -T -e PGPASSWORD "$POSTGRES_SERVICE" \
   pg_restore -U "$POSTGRES_USER" -d postgres --create --clean --if-exists --exit-on-error --verbose \
   < "$ARCHIVE"
 

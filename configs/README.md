@@ -1,5 +1,7 @@
 # Database configurations – Shared BSI alignment
 
+[Passwords, API keys, backup and recovery](../docs/Operations.md)
+
 [Deutsch](README-de.md)
 
 This README defines the shared BSI alignment for **every database template** under `configs/`: **MariaDB, MongoDB, MySQL, PostgreSQL, Redis Enterprise, and Weaviate**. It applies across DBMSs to the documented container and native installations. Database-specific implementation details and additional requirements supplement this shared framework.
@@ -31,7 +33,7 @@ IT-Grundschutz module APP.4.3 addresses **relational database systems**. Its app
 | Topic | Shared security objective | Review for each DBMS and deployment |
 |-------|---------------------------|-------------------------------------|
 | Planning and standardization | Use documented, versioned, and reproducible configurations | Select the version and operating model; document protection needs, responsibilities, and deviations |
-| Secure initial setup | Configure the service deliberately and protect initial access | Replace sample secrets, adapt initialization scripts, and restrict permissions on data, logs, and secrets |
+| Secure initial setup | Configure the service deliberately and protect initial access | Set unique credentials, adapt initialization scripts, and restrict permissions on data, logs, and secrets |
 | Access control and authentication | Use strong authentication and least-privilege roles | Define application and administrator accounts, trusted networks, and DBMS-specific authentication rules |
 | Transport protection | Encrypt database connections and verify certificate identities | Enable the DBMS-specific TLS configuration; adapt CA, certificates, clients, and network exposure |
 | Logging and monitoring | Record security-relevant events and review them during operations | Set log scope, access permissions, forwarding, retention, and monitoring responsibilities |
@@ -65,7 +67,7 @@ The shared checklist applies to each database below. This table maps existing me
 | [MySQL](MySQL/README.md) | Compose with local host-port binding, application user, and server TLS configuration; native Windows template | Provide certificates; configure TLS and application accounts on Windows; define backup and restore |
 | [PostgreSQL](PostgreSQL/README.md) | Local default access, SCRAM-SHA-256, application roles, logging, optional TLS configuration including Adminer certificate verification, and logical backup helpers for Linux | Enable TLS for production TCP connections; add backup scheduling, encryption, retention, and restore tests; configure a Windows backup process |
 | [Redis Enterprise](Redis/README.md) | Native cluster guide covering TLS, ACL/RBAC, network access, logging, persistence, backups, and replication | Enable and check measures through administration tools; test actual port exposure, certificates, replication, and restore |
-| [Weaviate](Weaviate/README.md) | API key authentication, RBAC, local direct access, and container hardening; separate Traefik TLS variant with disabled dashboard and local port binding | Replace example keys, assign user roles, and configure backups; provide proxy certificates and review intended network exposure |
+| [Weaviate](Weaviate/README.md) | API key authentication, RBAC, local direct access, and container hardening; separate Traefik TLS variant with disabled dashboard and local port binding | Set unique API keys, assign user roles, and configure backups; provide proxy certificates and review intended network exposure |
 
 DBMS-specific implementation and operational tasks are documented in the respective version and platform READMEs. The common BSI references and security objectives are maintained here for every DBMS.
 

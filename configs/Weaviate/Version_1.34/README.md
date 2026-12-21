@@ -1,5 +1,7 @@
 # Weaviate 1.34.0 – Docker Compose
 
+[Passwords, API keys, backup and recovery](../../../docs/Operations.md)
+
 [Deutsch](README-de.md) · [Database overview](../README.md) · [BSI alignment](../../README.md#bsi-alignment)
 
 This variant runs a single Weaviate instance with a local HTTP API. The [Traefik variant](reverse-proxy-traefik/README.md) is an independent setup with a separate data volume. Their default host ports overlap; do not run both unchanged at the same time.
@@ -13,13 +15,15 @@ This variant runs a single Weaviate instance with a local HTTP API. The [Traefik
 
 ## Preparation
 
-Install Docker with Compose. Run every command from this README directory.
+Install Docker with Compose, Bash and curl. Run every command from this README directory.
 
 ```bash
-cp .env.example .env
+umask 077
+test -e .env || cp -n .env.example .env
+chmod 600 .env
 ```
 
-Replace the example API keys in `.env`. `WEAVIATE_API_KEYS` and `WEAVIATE_API_USERS` are associated by their order. Only identities listed in `WEAVIATE_ROOT_USERS` automatically have root permissions; assign appropriate RBAC roles to other users.
+Set unique API keys in `.env`. `WEAVIATE_API_KEYS` and `WEAVIATE_API_USERS` are associated by their order. Only identities listed in `WEAVIATE_ROOT_USERS` automatically have root permissions; assign appropriate RBAC roles to other users.
 
 The base `.env.example` already enables `text2vec-ollama` and `generative-ollama`, but this setup has no Ollama service. For a simple REST test without model integration, set in `.env`:
 
@@ -47,15 +51,17 @@ This base variant uses HTTP. Access across untrusted networks requires appropria
 
 ## Verify the connection
 
-Compose reads `.env` for configuration; it does not automatically export those variables into the invoking shell. The commands below therefore use the concrete default port. Adjust it if `WEAVIATE_PORT` was changed.
+Compose reads `.env` for configuration; it does not automatically export those variables into the invoking shell. The commands below therefore use the concrete default port. Adjust it if `WEAVIATE_PORT` was changed. Enter one API key at the hidden Bash prompt.
 
 ```bash
 curl --fail-with-body http://127.0.0.1:8080/v1/.well-known/ready
-export WEAVIATE_API_KEY='REPLACE_WITH_KEY_FROM_ENV'
-curl --fail-with-body http://127.0.0.1:8080/v1/meta -H "Authorization: Bearer ${WEAVIATE_API_KEY}"
+read -r -s -p 'API key: ' WEAVIATE_API_KEY
+printf '\n'
+printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body http://127.0.0.1:8080/v1/meta -H @-
+unset WEAVIATE_API_KEY
 ```
 
-Replace the placeholder with a configured API key. The readiness endpoint checks service readiness; it does not prove authentication works. Also test an authenticated API request. For `401` or `403`, check the API key, user mapping, and RBAC permissions.
+The readiness endpoint checks service readiness; it does not prove authentication works. Also test an authenticated API request. For `401` or `403`, check the API key, user mapping, and RBAC permissions.
 
 ## Parameter reference
 
@@ -78,10 +84,10 @@ Replace the placeholder with a configured API key. The readiness endpoint checks
 |---------------------------------------------|-----------------------------------------|----------------|
 | `AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED`   | Disable anonymous access                | `"false"` |
 | `AUTHENTICATION_APIKEY_ENABLED`             | Enable API key auth                     | `"true"` |
-| `WEAVIATE_API_KEYS`                         | API keys (comma separated)              | `keyA,keyB` |
-| `WEAVIATE_API_USERS`                        | Users mapped to keys (same order)       | `userA,userB` |
+| `WEAVIATE_API_KEYS`                         | API keys (comma separated)              | One unique random key per user |
+| `WEAVIATE_API_USERS`                        | Users mapped to keys (same order)       | `admin,user` |
 | `AUTHORIZATION_ENABLE_RBAC`                 | Enable RBAC                             | `"true"` |
-| `WEAVIATE_ROOT_USERS`                       | Root users (admin)                      | `userA` |
+| `WEAVIATE_ROOT_USERS`                       | Root users (admin)                      | `admin` |
 
 **Modules (optional)**
 

@@ -1,5 +1,7 @@
 # Redis Enterprise – Linux (3-Node Cluster)
 
+[Passwörter, API-Keys, Backup und Wiederherstellung](../../../../docs/Operations-de.md)
+
 [English](README.md) · [Datenbankübersicht](../../README-de.md) · [BSI-Alignment](../../../README-de.md#bsi-alignment)
 
 Diese Anleitung beschreibt eine native Redis-Enterprise-Installation auf drei Linux-Knoten. Es gibt hier keine Compose-Datei oder zentral einzuspielende `redis.conf`. Paketversion, unterstütztes Betriebssystem, Lizenz, DNS und Netzfreigaben vorab festlegen. Die gezeigten Datenbanken und Platzierungen sind Beispiele, keine automatisch erzeugte Topologie.

@@ -1,5 +1,7 @@
 # Sichere Datenbankkonfigurationen
 
+[Passwörter, API-Keys, Backup und Wiederherstellung](docs/Operations-de.md)
+
 [English](README.md)
 
 Dieses Repository enthält Konfigurationsvorlagen und Betriebsanleitungen für MariaDB, MongoDB, MySQL, PostgreSQL, Redis Enterprise und Weaviate. Es dient als Ausgangspunkt für die Härtung eigener Datenbankumgebungen. Welche Maßnahmen eine Vorlage bereits umsetzt und welche Vorbereitung nötig ist, steht in der jeweiligen Anleitung.
@@ -15,7 +17,7 @@ Dieses Repository enthält Konfigurationsvorlagen und Betriebsanleitungen für M
 
 1. In der folgenden Tabelle ein DBMS und dessen Anleitung auswählen.
 2. Die plattformspezifische README vollständig lesen. Sie nennt Voraussetzungen, Dateien, Arbeitsverzeichnis und Startfolge.
-3. Konfiguration, Beispiel-Secrets, Netzfreigaben und Speicherpfade an die Zielumgebung anpassen. Bei Compose-Setups `.env.example` im angegebenen Verzeichnis nach `.env` kopieren.
+3. Konfiguration, Zugangsdaten, Netzfreigaben und Speicherpfade an die Zielumgebung anpassen. Für neue Compose-Setups im angegebenen Verzeichnis die [Zugangsdaten erzeugen](docs/Operations-de.md#zugangsdaten-einrichten) oder eine neue `.env` manuell aus der Vorlage erstellen.
 4. Zertifikate und benötigte Verzeichnisse vor dem Start bereitstellen, soweit die Anleitung dies verlangt.
 5. Nach dem Start die wirksame Konfiguration, Anmeldung, TLS und Protokollierung prüfen sowie Backup und Wiederherstellung testen.
 
@@ -65,7 +67,7 @@ Bei versionsabhängigen Änderungen an Konfiguration oder Einrichtung wird ein n
 
 Gemeinsame Ziele sind verschlüsselte Verbindungen, begrenzte Netzwerkzugriffe, getrennte Administrations- und Anwendungskonten, minimale Rechte, nachvollziehbare Protokolle und wiederherstellbare Backups. Der Umsetzungsstand unterscheidet sich zwischen den Vorlagen.
 
-Beispiel-Secrets sind vor Verwendung zu ersetzen. Patch-Management, Schutz von Host und Dateien, Überwachung, Aufbewahrung und Verschlüsselung von Backups sowie regelmäßige Restore-Tests müssen für die eigene Umgebung eingerichtet werden. Ein persistentes Docker-Volume oder aktivierte Replikation ersetzt kein Backup.
+Zugangsdaten für jedes Konto separat festlegen. Patch-Management, Schutz von Host und Dateien, Überwachung, Aufbewahrung und Verschlüsselung von Backups sowie regelmäßige Restore-Tests müssen für die eigene Umgebung eingerichtet werden. Ein persistentes Docker-Volume oder aktivierte Replikation ersetzt kein Backup.
 
 ## TLS und Zertifikate
 

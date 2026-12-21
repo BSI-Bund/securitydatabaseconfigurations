@@ -1,5 +1,7 @@
 # PostgreSQL - Windows
 
+[Passwords, API keys, backup and recovery](../../../../docs/Operations.md)
+
 [Deutsch](README-de.md) · [Database overview](../../README.md) · [BSI-Alignment](../../../README.md#bsi-alignment)
 
 - [Security status](#security-status)
@@ -23,7 +25,7 @@ This is a secure baseline, not a production guarantee. It uses localhost-only ac
 
 `postgres` is the bootstrap/maintenance role with superuser privileges. Use the example roles `app_admin` and `app_reader` for normal access.
 
-Before production use, replace all example passwords, enable TLS before remote access, restrict file ACLs, configure backups, test restore, and review Windows firewall/service permissions. No sample config can cover every security requirement of every deployment; secret management, encryption at rest, OS hardening, firewall rules, patch management, and application-layer controls still belong to the deployment.
+Before production use, set unique passwords, enable TLS before remote access, restrict file ACLs, configure backups, test restore, and review Windows firewall/service permissions. No sample config can cover every security requirement of every deployment; secret management, encryption at rest, OS hardening, firewall rules, patch management, and application-layer controls still belong to the deployment.
 
 Configure backup scheduling, encryption, off-host storage, retention, and restore tests separately on Windows; the Linux Compose helpers are not part of this setup. Plan WAL archiving for point-in-time recovery. Track PostgreSQL, host, and platform updates and define log scope, forwarding, and retention.
 
@@ -65,7 +67,7 @@ Open the PostgreSQL client:
 
 After startup, check `SHOW config_file;` and `SHOW hba_file;` in an administrative session to identify the active files.
 
-Example roles exist only after initialization. Replace passwords in [`init_scripts/init_users.sql`](init_scripts/init_users.sql), then run from this README directory:
+The [`init_users.sql`](init_scripts/init_users.sql) script creates new roles with `NOLOGIN`. Run from this directory.
 
 ```powershell
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d postgres -v ON_ERROR_STOP=1 -f .\init_scripts\init_users.sql
@@ -104,9 +106,19 @@ Recommended example roles:
 | `app_reader` | Read-only access | Access to `appdb`, `SELECT` in schema `public`, no superuser |
 | `postgres` | Initialization, backup/restore, maintenance | Superuser; not for normal application access |
 
-Change the example passwords in `init_users.sql` before production-like use.
+Set a separate password for each new role in an interactive administrative psql session. Enable login only after the password change succeeds. Check the current state of existing roles.
 
-Both application roles have `LOGIN`, making them database users. `app_admin` has no general administration privileges: `ALTER` and `DROP` generally require object ownership. Table `public.users`, created by the initialization account, belongs to that account rather than `app_admin`.
+```text
+\password app_admin
+\password app_reader
+```
+
+```sql
+ALTER ROLE app_admin LOGIN;
+ALTER ROLE app_reader LOGIN;
+```
+
+After activation, both application roles have `LOGIN`, making them database users. `app_admin` has no general administration privileges: `ALTER` and `DROP` generally require object ownership. Table `public.users`, created by the initialization account, belongs to that account rather than `app_admin`.
 
 ---
 

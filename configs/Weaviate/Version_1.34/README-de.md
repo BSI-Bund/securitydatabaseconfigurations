@@ -1,5 +1,7 @@
 # Weaviate 1.34.0 – Docker Compose
 
+[Passwörter, API-Keys, Backup und Wiederherstellung](../../../docs/Operations-de.md)
+
 [English](README.md) · [Datenbankübersicht](../README-de.md) · [BSI-Alignment](../../README-de.md#bsi-alignment)
 
 Diese Variante stellt eine einzelne Weaviate-Instanz mit lokaler HTTP-API bereit. Die [Traefik-Variante](reverse-proxy-traefik/README-de.md) ist ein eigenständiges Setup mit separatem Daten-Volume. Wegen gleicher Standardports beide Varianten nicht unverändert gleichzeitig starten.
@@ -13,13 +15,15 @@ Diese Variante stellt eine einzelne Weaviate-Instanz mit lokaler HTTP-API bereit
 
 ## Vorbereitung
 
-Docker mit Compose wird benötigt. Alle Befehle werden in diesem README-Verzeichnis ausgeführt.
+Docker mit Compose, Bash und curl werden benötigt. Alle Befehle in diesem README-Verzeichnis ausführen.
 
 ```bash
-cp .env.example .env
+umask 077
+test -e .env || cp -n .env.example .env
+chmod 600 .env
 ```
 
-In `.env` die Beispiel-API-Keys durch eigene Werte ersetzen. `WEAVIATE_API_KEYS` und `WEAVIATE_API_USERS` werden anhand ihrer Reihenfolge einander zugeordnet. Nur die in `WEAVIATE_ROOT_USERS` genannten Identitäten besitzen automatisch Root-Rechte; für weitere Nutzer passende RBAC-Rollen vergeben.
+In `.env` eigene API-Keys setzen. `WEAVIATE_API_KEYS` und `WEAVIATE_API_USERS` werden anhand ihrer Reihenfolge einander zugeordnet. Nur die in `WEAVIATE_ROOT_USERS` genannten Identitäten besitzen automatisch Root-Rechte; für weitere Nutzer passende RBAC-Rollen vergeben.
 
 Die Basisvorlage aktiviert in `.env.example` bereits `text2vec-ollama` und `generative-ollama`, enthält jedoch keinen Ollama-Service. Für einen einfachen REST-Test ohne Modellanbindung in `.env` setzen:
 
@@ -47,15 +51,17 @@ Die Verbindung dieser Basisvariante nutzt HTTP. Für Zugriffe über nicht vertra
 
 ## Verbindung prüfen
 
-Compose liest `.env` zur Konfiguration; die Variablen werden dadurch nicht automatisch in die aufrufende Shell exportiert. Die folgenden Befehle verwenden deshalb den konkreten Standardport. Bei geändertem `WEAVIATE_PORT` entsprechend anpassen.
+Compose liest `.env` zur Konfiguration; die Variablen werden dadurch nicht automatisch in die aufrufende Shell exportiert. Die folgenden Befehle verwenden deshalb den konkreten Standardport. Bei geändertem `WEAVIATE_PORT` entsprechend anpassen. In Bash einen einzelnen API-Key verdeckt eingeben.
 
 ```bash
 curl --fail-with-body http://127.0.0.1:8080/v1/.well-known/ready
-export WEAVIATE_API_KEY='REPLACE_WITH_KEY_FROM_ENV'
-curl --fail-with-body http://127.0.0.1:8080/v1/meta -H "Authorization: Bearer ${WEAVIATE_API_KEY}"
+read -r -s -p 'API key: ' WEAVIATE_API_KEY
+printf '\n'
+printf 'Authorization: Bearer %s\n' "$WEAVIATE_API_KEY" | curl --fail-with-body http://127.0.0.1:8080/v1/meta -H @-
+unset WEAVIATE_API_KEY
 ```
 
-Den Platzhalter durch einen konfigurierten API-Key ersetzen. Der Readiness-Endpunkt prüft die Betriebsbereitschaft und belegt keine funktionierende Authentifizierung. Den authentifizierten API-Aufruf zusätzlich prüfen; bei `401` oder `403` API-Key, Benutzerzuordnung und RBAC-Rechte prüfen.
+Der Readiness-Endpunkt prüft die Betriebsbereitschaft und belegt keine funktionierende Authentifizierung. Den authentifizierten API-Aufruf zusätzlich prüfen; bei `401` oder `403` API-Key, Benutzerzuordnung und RBAC-Rechte prüfen.
 
 ## Parameterreferenz
 
@@ -78,10 +84,10 @@ Den Platzhalter durch einen konfigurierten API-Key ersetzen. Der Readiness-Endpu
 |---------------------------------------------|-----------------------------------------|-------------|
 | `AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED`   | Anonyme Zugriffe deaktivieren            | `"false"` |
 | `AUTHENTICATION_APIKEY_ENABLED`             | API-Key Auth aktivieren                  | `"true"` |
-| `WEAVIATE_API_KEYS`                         | API-Keys (komma-separiert)               | `keyA,keyB` |
-| `WEAVIATE_API_USERS`                        | Users zu Keys (1:1-Reihenfolge)          | `userA,userB` |
+| `WEAVIATE_API_KEYS`                         | API-Keys (komma-separiert)               | Je Nutzer ein eigener zufälliger Schlüssel |
+| `WEAVIATE_API_USERS`                        | Users zu Keys (1:1-Reihenfolge)          | `admin,user` |
 | `AUTHORIZATION_ENABLE_RBAC`                 | RBAC aktivieren                          | `"true"` |
-| `WEAVIATE_ROOT_USERS`                       | Root-User (Admin)                        | `userA` |
+| `WEAVIATE_ROOT_USERS`                       | Root-User (Admin)                        | `admin` |
 
 **Module (optional)**
 

@@ -1,5 +1,7 @@
 # Datenbankkonfigurationen – Gemeinsames BSI-Alignment
 
+[Passwörter, API-Keys, Backup und Wiederherstellung](../docs/Operations-de.md)
+
 [English](README.md)
 
 Diese README legt das gemeinsame BSI-Alignment für **alle Datenbankvorlagen** unter `configs/` fest: **MariaDB, MongoDB, MySQL, PostgreSQL, Redis Enterprise und Weaviate**. Es gilt unabhängig vom DBMS für die dokumentierten Container- und nativen Installationen. Datenbankspezifische Umsetzungsdetails und zusätzliche Anforderungen ergänzen diesen gemeinsamen Rahmen.
@@ -31,7 +33,7 @@ Der IT-Grundschutz-Baustein APP.4.3 behandelt **relationale Datenbanksysteme**. 
 | Thema | Übergreifendes Sicherheitsziel | Prüfung je DBMS und Deployment |
 |-------|-------------------------------|--------------------------------|
 | Planung und Standardisierung | Dokumentierte, versionierte und reproduzierbare Konfigurationen verwenden | Version und Betriebsmodell wählen; Schutzbedarf, Zuständigkeiten und Abweichungen dokumentieren |
-| Sichere Erstinstallation | Dienst bewusst einrichten und initiale Zugänge schützen | Beispiel-Secrets ersetzen, Init-Skripte anpassen und Rechte auf Daten, Logs und Secrets einschränken |
+| Sichere Erstinstallation | Dienst bewusst einrichten und initiale Zugänge schützen | individuelle Zugangsdaten setzen, Init-Skripte anpassen und Rechte auf Daten, Logs und Secrets einschränken |
 | Zugriffskontrolle und Authentifizierung | Starke Authentifizierung und Rollen nach Least Privilege einsetzen | Anwendungs- und Administrationskonten, vertrauenswürdige Netze und DBMS-spezifische Zugriffsregeln festlegen |
 | Transportschutz | Datenbankverbindungen verschlüsseln und Zertifikatsidentitäten prüfen | DBMS-spezifische TLS-Konfiguration aktivieren; CA, Zertifikate, Clients und Netzwerkfreigaben anpassen |
 | Logging und Monitoring | Sicherheitsrelevante Ereignisse protokollieren und im Betrieb auswerten | Logumfang, Zugriffsrechte, Weiterleitung, Aufbewahrung und Zuständigkeiten für die Überwachung festlegen |
@@ -65,7 +67,7 @@ Die gemeinsame Checkliste gilt für jede der folgenden Datenbanken. Die Tabelle 
 | [MySQL](MySQL/README-de.md) | Compose mit lokaler Host-Portbindung, Anwendungsnutzer und Server-TLS-Konfiguration; native Windows-Vorlage | Zertifikate bereitstellen; unter Windows TLS und Anwendungskonten einrichten; Backup und Restore festlegen |
 | [PostgreSQL](PostgreSQL/README-de.md) | Lokale Standardanbindung, SCRAM-SHA-256, Anwendungsrollen, Logging, optionale TLS-Konfiguration einschließlich Adminer-Zertifikatsprüfung und logische Backup-Hilfsskripte für Linux | TLS für produktive TCP-Verbindungen aktivieren; Backup-Zeitplanung, Verschlüsselung, Aufbewahrung und Restore-Tests ergänzen; Windows-Backup-Prozess einrichten |
 | [Redis Enterprise](Redis/README-de.md) | Native Cluster-Anleitung für TLS, ACL/RBAC, Netzwerkzugriff, Logging, Persistenz, Backups und Replikation | Maßnahmen über die Verwaltungswerkzeuge aktivieren und prüfen; tatsächliche Portfreigaben, Zertifikate, Replikation und Wiederherstellung testen |
-| [Weaviate](Weaviate/README-de.md) | API-Key-Authentifizierung, RBAC, lokale direkte Zugänge und Container-Härtung; separate Traefik-TLS-Variante mit deaktiviertem Dashboard und lokaler Portbindung | Beispiel-Keys ersetzen, Benutzerrollen vergeben und Backups einrichten; Zertifikate für die Proxy-Variante bereitstellen und gewollte Netzwerkfreigaben prüfen |
+| [Weaviate](Weaviate/README-de.md) | API-Key-Authentifizierung, RBAC, lokale direkte Zugänge und Container-Härtung; separate Traefik-TLS-Variante mit deaktiviertem Dashboard und lokaler Portbindung | Individuelle API-Keys setzen, Benutzerrollen vergeben und Backups einrichten; Zertifikate für die Proxy-Variante bereitstellen und gewollte Netzwerkfreigaben prüfen |
 
 DBMS-spezifische Umsetzung und Betriebsaufgaben stehen in den jeweiligen Versions- und Plattform-READMEs. Die gemeinsamen BSI-Referenzen und Sicherheitsziele werden hier für alle DBMS gepflegt.
 
